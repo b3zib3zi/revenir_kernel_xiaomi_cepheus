@@ -1486,10 +1486,10 @@ unsigned long reclaim_clean_pages_from_list(struct zone *zone,
 	return ret;
 }
 
-#ifdef CONFIG_PROCESS_RECLAIM
 unsigned long reclaim_pages(struct list_head *page_list)
 {
 	unsigned long nr_reclaimed;
+	unsigned int noreclaim_flag;
 	struct page *page;
 	unsigned long nr_isolated[2] = {0, };
 	struct pglist_data *pgdat = NULL;
@@ -1503,6 +1503,8 @@ unsigned long reclaim_pages(struct list_head *page_list)
 
 	if (list_empty(page_list))
 		return 0;
+
+	noreclaim_flag = memalloc_noreclaim_save();
 
 	list_for_each_entry(page, page_list, lru) {
 		ClearPageActive(page);
@@ -1531,9 +1533,10 @@ unsigned long reclaim_pages(struct list_head *page_list)
 	mod_node_page_state(pgdat, NR_ISOLATED_ANON, -nr_isolated[0]);
 	mod_node_page_state(pgdat, NR_ISOLATED_FILE, -nr_isolated[1]);
 
+	memalloc_noreclaim_restore(noreclaim_flag);
+
 	return nr_reclaimed;
 }
-#endif
 
 /*
  * Attempt to remove the specified page from its LRU.  Only take this page
