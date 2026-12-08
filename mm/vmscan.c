@@ -3126,6 +3126,8 @@ static int page_update_gen(struct page *page, int gen, int *type, unsigned long 
 
 		new_flags = old_flags & ~(LRU_GEN_MASK | LRU_REFS_FLAGS);
 		new_flags |= ((gen + 1UL) << LRU_GEN_PGOFF) | BIT(PG_workingset);
+		if (new_flags == old_flags)
+			break;
 	} while (cmpxchg(&page->flags, old_flags, new_flags) != old_flags);
 
 	/* the type of the state this page was promoted from */
