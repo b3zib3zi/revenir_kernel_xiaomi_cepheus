@@ -24,6 +24,12 @@ was root already. A root app that runs su every 30 seconds filled the log
 with more than 3,000 of these lines in 7 hours. They are now debug
 messages too.
 
+Also not part of upstream: the ksu fd logged every install and release
+("ksu fd installed: N for pid N", "[N] install ksu fd: N", "ksu fd
+released"), and every app install or update logged "packages.list
+detected" and "manager uid unchanged, skip search!". About 250 lines in
+43 hours, now debug messages as well.
+
 In the SUSFS builds the glue patch rewrites ksu_handle_setresuid() and
 carries the setresuid part itself, so this version holds the rest.
 
@@ -67,8 +73,21 @@ index 27f84e11..c7901e11 100644
  
  	pending_root = ksu_sulog_capture_root_execve_kern(filename->name, sucompat_argv, GFP_KERNEL);
  
+diff --git a/kernel/manager/pkg_observer.c b/kernel/manager/pkg_observer.c
+index ac385a49..fc8e18f3 100644
+--- a/kernel/manager/pkg_observer.c
++++ b/kernel/manager/pkg_observer.c
+@@ -74,7 +74,7 @@ static KSU_DECL_FSNOTIFY_OPS(ksu_handle_inode_event)
+ 	if (ksu_fname_len(file_name) == 13 &&
+ 	    !memcmp(ksu_fname_arg(file_name), "packages.list", 13)) {
+ 		if (mask & (FS_CREATE | FS_MOVED_TO)) {
+-			pr_info("packages.list detected: %d\n", mask);
++			pr_debug("packages.list detected: %d\n", mask);
+ 			ksu_defer_track_throne();
+ 		}
+ 	}
 diff --git a/kernel/manager/throne_tracker.c b/kernel/manager/throne_tracker.c
-index a58ef960..bd3ab17f 100644
+index a58ef960..9ea94288 100644
 --- a/kernel/manager/throne_tracker.c
 +++ b/kernel/manager/throne_tracker.c
 @@ -55,13 +55,13 @@ static void crown_manager(const char *apk, struct list_head *uid_data)
@@ -96,6 +115,15 @@ index a58ef960..bd3ab17f 100644
  
  			if (unlikely(!is_manager))
  				goto skip_iterate;
+@@ -384,7 +384,7 @@ void track_throne(bool prune_only)
+ 			need_rescan = true;
+ 		} else {
+ 			// uid unchanged, skip
+-			pr_info("manager uid unchanged, skip search!\n");
++			pr_debug("manager uid unchanged, skip search!\n");
+ 		}
+ 	}
+ 
 diff --git a/kernel/policy/allowlist.c b/kernel/policy/allowlist.c
 index 4723134f..ec579a2b 100644
 --- a/kernel/policy/allowlist.c
@@ -196,3 +224,34 @@ index 6a70d526..97660198 100644
          ret = -EALREADY;
          goto out_abort_creds;
      }
+diff --git a/kernel/supercall/supercall.c b/kernel/supercall/supercall.c
+index 5e274e9b..9fe4ad80 100644
+--- a/kernel/supercall/supercall.c
++++ b/kernel/supercall/supercall.c
+@@ -43,7 +43,7 @@ struct ksu_install_fd_tw {
+ static int anon_ksu_release(struct inode *inode, struct file *filp)
+ {
+     kfree(filp->private_data);
+-    pr_info("ksu fd released\n");
++    pr_debug("ksu fd released\n");
+     return 0;
+ }
+ 
+@@ -89,7 +89,7 @@ static int ksu_install_fd_with_permissions(unsigned int fd_flags, unsigned long
+     }
+ 
+     fd_install(fd, filp);
+-    pr_info("ksu fd installed: %d for pid %d\n", fd, current->pid);
++    pr_debug("ksu fd installed: %d for pid %d\n", fd, current->pid);
+     return fd;
+ }
+ 
+@@ -116,7 +116,7 @@ static void ksu_install_fd_tw_func(struct callback_head *cb)
+     struct ksu_install_fd_tw *tw = container_of(cb, struct ksu_install_fd_tw, cb);
+     int fd = ksu_install_fd();
+ 
+-    pr_info("[%d] install ksu fd: %d\n", current->pid, fd);
++    pr_debug("[%d] install ksu fd: %d\n", current->pid, fd);
+     if (copy_to_user(tw->outp, &fd, sizeof(fd))) {
+         pr_err("install ksu fd reply err\n");
+         ksu_close_fd(fd);
