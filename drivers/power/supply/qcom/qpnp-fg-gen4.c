@@ -4749,12 +4749,24 @@ static int fg_psy_set_property(struct power_supply *psy,
 	u8 val, mask;
 
 	switch (psp) {
-	case POWER_SUPPLY_PROP_CHARGE_FULL:
+	case POWER_SUPPLY_PROP_CHARGE_FULL: {
+		int64_t max_cap_uah = chip->cl->nom_cap_uah;
+
 		if (chip->cl->active) {
 			pr_warn("Capacity learning active!\n");
 			return 0;
 		}
-		if (pval->intval <= 0 || pval->intval > chip->cl->nom_cap_uah) {
+		/*
+		 * Allow up to the nominal capacity from the DT as well. A battery
+		 * swap with a bigger cell keeps the old profile data, so the
+		 * nominal capacity in the FG SRAM stays at the old value.
+		 * bp.nom_cap_uah holds mAh despite its name.
+		 */
+		if (fg->bp.nom_cap_uah > 0 &&
+		    (int64_t)fg->bp.nom_cap_uah * 1000 > max_cap_uah)
+			max_cap_uah = (int64_t)fg->bp.nom_cap_uah * 1000;
+
+		if (pval->intval <= 0 || pval->intval > max_cap_uah) {
 			pr_debug("charge_full is out of bounds\n");
 			return -EINVAL;
 		}
@@ -4764,6 +4776,7 @@ static int fg_psy_set_property(struct power_supply *psy,
 			chip->cl->learned_cap_uah = pval->intval;
 		mutex_unlock(&chip->cl->lock);
 		break;
+	}
 	case POWER_SUPPLY_PROP_CC_STEP:
 		if ((chip->ttf->cc_step.sel >= 0) &&
 				(chip->ttf->cc_step.sel < MAX_CC_STEPS)) {
