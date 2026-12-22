@@ -14,7 +14,7 @@
 set -e
 
 # Version of this kernel and of the parts it carries
-REVENIR_VER="${REVENIR_VER:-1.2}"
+REVENIR_VER="${REVENIR_VER:-1.2.1}"
 ANDROID_VER="A16"
 # Names the KernelSU-Next manager release users have to install (UAPI 5).
 # The kernel itself reports the tag of its checkout, v3.4.0-legacy.
@@ -41,7 +41,7 @@ export PATH="$LLVM_BIN:$PATH"
 
 # The kernel version (uname) stays neutral: 4.14.357-openela-perf, built by
 # build-user@build-host. Only the kernel log names the build, in one line at
-# boot ("reVeniR 1.2-<commit>"), which apps cannot read.
+# boot ("reVeniR 1.2.1-<commit>"), which apps cannot read.
 REVENIR_BUILD="${REVENIR_VER}-$(git -C "$KERNEL_DIR" rev-parse --short=10 HEAD 2>/dev/null || echo local)"
 
 MAKE_ARGS=(
