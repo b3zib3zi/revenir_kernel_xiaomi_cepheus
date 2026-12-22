@@ -717,7 +717,9 @@ static void diag_rpmsg_notify_rx_work_fn(struct work_struct *work)
 
 		mutex_unlock(&driver->diagfwd_channel_mutex[PERI_RPMSG]);
 
+		spin_lock_irqsave(&read_work_struct->rx_lock, flags);
 		list_del(&rx_item->list);
+		spin_unlock_irqrestore(&read_work_struct->rx_lock, flags);
 		kfree(rx_item->rpmsg_rx_buf);
 		kfree(rx_item);
 	} else {
