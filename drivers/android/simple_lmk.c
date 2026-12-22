@@ -34,6 +34,9 @@ static unsigned short slmk_minfree __read_mostly = CONFIG_ANDROID_SIMPLE_LMK_MIN
 #define PROTECTED_ADJ 250
 #define PROTECT_WAIT msecs_to_jiffies(2000)
 
+/* Without a reclaim round for this long, the next shortage is a new one */
+#define SHORTAGE_END msecs_to_jiffies(10000)
+
 /* Timeout in jiffies for each reclaim */
 static unsigned short slmk_timeout __read_mostly = CONFIG_ANDROID_SIMPLE_LMK_TIMEOUT_MSEC;
 #define RECLAIM_EXPIRES msecs_to_jiffies(slmk_timeout)
@@ -54,6 +57,7 @@ static int nr_victims;
 static bool reclaim_active;
 static bool mem_short;
 static unsigned long mem_short_since;
+static unsigned long last_round;
 static atomic_t needs_reclaim = ATOMIC_INIT(0);
 static atomic_t needs_reap = ATOMIC_INIT(0);
 static atomic_t nr_killed = ATOMIC_INIT(0);
@@ -227,6 +231,14 @@ static void scan_and_kill(void)
 	write_lock(&mm_free_lock);
 	nr_victims = 0;
 	write_unlock(&mm_free_lock);
+
+	/*
+	 * A shortage can end without another round that resets mem_short.
+	 * Don't let the next one inherit its waiting time.
+	 */
+	if (mem_short && time_after(jiffies, last_round + SHORTAGE_END))
+		mem_short = false;
+	last_round = jiffies;
 
 	/*
 	 * Protected processes may only be considered once memory has been
