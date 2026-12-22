@@ -14,12 +14,71 @@ The name is a blend of the two kernels this work grew out of:
 **REV**UELTO by balgxmr and Infini**R** by raystef66. Up to version 1.0 it
 was released as REVENIR.
 
-**[Download the latest release](https://github.com/b3zib3zi/kernel_xiaomi_cepheus/releases)**
+**[Download the latest release](https://github.com/b3zib3zi/revenir_kernel_xiaomi_cepheus/releases)**
 
-> This branch holds **reVeniR 1.2**, the current release. As with any
+> This branch holds **reVeniR 1.2.1**, the current release. As with any
 > kernel, keep a backup of your current boot image before you flash.
 
 ---
+
+## What's new in 1.2.1
+
+reVeniR 1.2.1 is a small update to 1.2: a few fixes and a much quieter
+kernel log.
+
+- **A rare permanent hang is fixed.** Many kernel locks are read-write
+  semaphores (rwsem), for example the one that guards the memory of an app.
+  When an app was closed by force while it waited for such a lock, and a
+  task with a higher priority had just taken the lock, the kernel's
+  bookkeeping could get corrupted. The lock then counted as taken for good,
+  and everything that needed it froze. We found this by reading the code;
+  no tester has reported it.
+- **A real-time task no longer spins on a lock without need.** If it
+  interrupted another task on the same core in the short moment after that
+  task had taken a rwsem, it kept trying until the scheduler stopped it.
+  The fix comes from upstream Linux, written by Qualcomm engineers.
+- **The learned battery capacity can be set after a battery swap.** With a
+  bigger replacement battery and the battery add-on, Android kept showing
+  the capacity learned for the old battery, and the kernel only raised it by
+  0.5% per charge cycle. The kernel now accepts a new value up to the
+  capacity from the dtbo. Without the add-on nothing changes. See
+  [After a battery swap](#after-a-battery-swap). Reported by a reVeniR
+  tester.
+- **The sensor service can keep the phone awake for its short DSP calls.**
+  crDroid's FastRPC library asks the kernel to hold off sleep for a few
+  milliseconds around a call to the DSP. The driver did not know that
+  request, so every one failed, and `sscrpcd` logged
+  `PM control failed`. It now handles it as Qualcomm's 4.19 kernel does,
+  for at most 50 ms at a time. Reported by a reVeniR tester.
+- **Safer thermal settings.** The `boost` file of the thermal driver used
+  the text written to it as a format string, which could crash the kernel.
+  An invalid value written to `sconfig` or `temp_state` was stored as -1
+  before it was rejected; it is now rejected without a change. Only root
+  and system services can write these files.
+- **Kernel wakelocks are readable on more ROMs.** Android could not read
+  some kernel wakeup sources when the ROM's SELinux policy did not list
+  their exact paths, and logged `Permission denied` for them. They now sit
+  in the same place as the other wakeup sources. The change comes from
+  InfiniR.
+- **Less noise in the kernel log.** In a tester's 43-hour log, routine
+  messages made up more than half of all lines. These are now debug
+  messages; real errors are still logged:
+  - every aborted suspend was logged up to four times. The line that
+    names the reason (`Abort: …`) stays
+  - the NFC chip answers the first request after standby with an error on
+    purpose, and the retry works (`GSI QN err`, `failed to write -107`)
+  - the charger's register dump every 10 minutes while charging
+  - status messages of the touch controller, such as its own calibrations
+    and water mode
+  - KernelSU-Next's messages about its file descriptors and every app
+    update
+  - speaker and microphone messages with every sound and recording
+  - 13 errors at every boot which only said that a Qualcomm debug log
+    (IPC logging) is turned off
+
+Everything else stays as in 1.2. In our app launch tests, the lock fixes
+made no measurable difference to launch times. 1.2.1 comes in the same four
+builds and from the same branches (`revenir-1.2-*`) as 1.2.
 
 ## What's new in 1.2
 
@@ -572,7 +631,8 @@ Two messages still appear on crDroid, see
 
 Each name is the source branch of that build. The sources of 1.1 stay in
 the `revenir-1.1-*` branches, those of 1.0 in the branches without a
-version number (`revenir-a16`, `revenir-a15-susfs-2.4.0` and so on).
+version number (`revenir-a16`, `revenir-a15-susfs-2.4.0` and so on). 1.2.1
+is built from the same branches as 1.2.
 
 - **Android version matters.** The A16 builds carry the extra syscalls and BPF
   support that Android 16 needs. Use the A15 builds on Android 14 and 15.
@@ -646,12 +706,13 @@ which manager v3.4.0 does not support.
 A few problems on crDroid come from the ROM itself, from its dtbo or its
 SELinux policy, so a kernel cannot fix them. These optional add-ons and
 modules fix them on the ROM side. They are separate downloads on the
-[releases page](https://github.com/b3zib3zi/kernel_xiaomi_cepheus/releases)
+[releases page](https://github.com/b3zib3zi/revenir_kernel_xiaomi_cepheus/releases)
 and work with any kernel, not only with reVeniR.
 
 - **crDroid 12:** the crDroid 12.14 builds from 14 December 2026 on (the
   date in the ROM zip name) contain all of these fixes. With such a build
-  you only need the 4000 mAh add-on if your phone has a 4000 mAh battery.
+  you only need the 3900 mAh add-on if your phone has a bigger replacement
+  battery.
   If the crDroid fixes module is installed, remove it there. On older
   crDroid 12 builds, update the ROM instead.
 - **crDroid 11** does not get these fixes in the ROM. The add-ons and
@@ -666,16 +727,36 @@ are made for the dtbo of **crDroid 11 and 12**, not for crDroid 10.
 
 | Add-on | crDroid | What it does |
 |---|---|---|
-| **4000 mAh battery** (add-on 1.2) | 11, 12 | Tells the battery fuel gauge that the phone has a 4000 mAh replacement battery instead of the stock 3300 mAh (`qcom,nom-batt-capacity-mah`). Nothing else in the dtbo changes, so the thermal fix of the crDroid 12.14 builds from 14 December 2026 stays in place. It recognises the crDroid 11 dtbo, the dtbo of older crDroid 12 builds and the new one with the thermal fix, and writes the matching 4000 mAh version. |
+| **3900 mAh battery** (add-on 1.2.1) | 11, 12 | Tells the battery fuel gauge that the phone has a bigger replacement battery instead of the stock 3300 mAh (`qcom,nom-batt-capacity-mah`). Batteries sold as 4000 mAh really hold about 3900 mAh at most, so it sets 3900. Nothing else in the dtbo changes, so the thermal fix of the crDroid 12.14 builds from 14 December 2026 stays in place. It recognises the crDroid 11 dtbo, the dtbo of older crDroid 12 builds and the new one with the thermal fix, and writes the matching 3900 mAh version. It replaces the 4000 mAh add-on 1.2 and can be flashed right over it. |
 | **Thermal fix** (add-on 1.1, 3300 or 4000 mAh) | 11 | Removes the two adc-tm errors at every boot (see [Known limitations](#known-limitations)): it adds the missing `wp_therm` channel, which then reports its temperature, and switches off the pm8150l temperature monitor, whose three inputs have no sensor on the Mi 9. One zip keeps the stock 3300 mAh battery setting, the other also sets 4000 mAh. |
 | **Restore stock** (add-on 1.1) | 11 | Writes the original crDroid 11 dtbo back (3300 mAh). |
 
-- Use a 4000 mAh zip only with a replacement battery of about 4000 mAh.
-  With the original battery the percentage would be wrong.
+- Use a 3900 or 4000 mAh zip only with a replacement battery sold as about
+  4000 mAh. With the original battery the percentage would be wrong.
 - The installers only replace a dtbo they know, read it back after
   writing, and change nothing on any other dtbo. Add-on 1.1 knows the
   crDroid 11 stock dtbo, add-on 1.0 and its own dtbos. On crDroid 12, flash
   the ROM again to go back to its stock dtbo.
+- The 3900 mAh add-on does not replace the dtbo of the thermal fix add-on.
+  On crDroid 11, use one or the other.
+
+### After a battery swap
+
+Android learns the real capacity of the battery over time and shows it as
+the maximum capacity. After a swap it still holds the value of the old
+battery. With the battery add-on and reVeniR 1.2.1 you can set it once:
+
+```sh
+su -c 'echo 3900000 > /sys/class/power_supply/bms/charge_full; cat /sys/class/power_supply/bms/charge_full'
+```
+
+It should print `3900000`, and the value survives a reboot. Then let the
+phone measure the real capacity: discharge it below 15%, charge it without
+a break until it is full, and leave it on the charger for a while after
+100%. Turn off any charging limit for this. If the value is too high, the
+kernel lowers it by up to 10% with each such cycle. Until then the
+percentage can be off, and the phone may switch off with a few percent
+left.
 
 ### KernelSU modules
 
@@ -688,7 +769,7 @@ module undoes its change after the next reboot.
 | Module | What it fixes |
 |---|---|
 | **Light sensor** | The sensor service (`sscrpcd`) could not read the screen brightness, which the light sensor under the display uses (`apps_std_fopen_with_env failed with 0x2 for /sys/class/backlight/panel0-backlight/brightness`). crDroid's SELinux policy blocks the way to the file. The module adds one SELinux rule for the same access LineageOS allows. |
-| **Kernel wakelocks** | Android's suspend service could not read eight kernel wakeup sources (NFC, touch, wireless charging, charge pump, Qnovo, audio codec). Their wakelocks were missing from the battery statistics, and logcat showed `Permission denied` for them, about 1200 lines a day in one log. The module gives them the `sysfs_wakeup` label at every boot, as LineageOS does. |
+| **Kernel wakelocks** | Android's suspend service could not read eight kernel wakeup sources (NFC, touch, wireless charging, charge pump, Qnovo, audio codec). Their wakelocks were missing from the battery statistics, and logcat showed `Permission denied` for them, about 1200 lines a day in one log. The module gives them the `sysfs_wakeup` label at every boot, as LineageOS does. reVeniR 1.2.1 avoids the problem in the kernel, so the module should not be needed with it (not tested on crDroid 11 yet). |
 | **crDroid fixes** (package) | Both in one module. It replaces the single modules, which are removed at the next reboot. Its crDroid 12 parts step back by themselves on the builds from 14 December 2026, but remove the package there anyway: one of them changes how video thumbnails are made. |
 
 crDroid 10 shows the same light sensor and wakelock errors and has the same
@@ -720,7 +801,7 @@ the dtbo, and going back to 60 Hz only takes another flash.
 for example:
 
 ```
-reVeniR-1.2-cepheus-A16-KSUN-3.4.2-20261214-69hz.zip
+reVeniR-1.2.1-cepheus-A16-KSUN-3.4.2-20261222-69hz.zip
 ```
 
 Allowed: `66hz`, `69hz`, `72hz`, `75hz`, `81hz`, `84hz`, `90hz` (or `69fps`
@@ -874,6 +955,14 @@ adapted to the 4.14 code.
 - Since 1.2: the anti-flicker mode no longer changes the brightness while it
   is off, and no longer leaves the picture darkened after a jump to high
   brightness
+- Since 1.2.1: two fixes for read-write semaphores (rwsem), one of them for
+  a rare permanent hang
+- Since 1.2.1: the learned battery capacity can be set up to the capacity
+  from the dtbo after a battery swap
+- Since 1.2.1: the DSP driver accepts the wake lock requests of crDroid's
+  FastRPC library
+- Since 1.2.1: input checks of the thermal settings files
+- Since 1.2.1: less than half as many lines in the kernel log
 
 ## Known limitations
 
@@ -896,8 +985,8 @@ adapted to the 4.14 code.
   (set up as in Xiaomi's own kernel, they read -40 °C). The crDroid 12.14
   builds from 14 December 2026 on fix the dtbo themselves.
 - **Some crDroid 11 issues are on the ROM side.** The light sensor cannot
-  read the screen brightness, and eight kernel wakelocks are missing from
-  the battery statistics. Optional KernelSU modules fix them (see
+  read the screen brightness, and before reVeniR 1.2.1 eight kernel
+  wakelocks are missing from the battery statistics. Optional KernelSU modules fix them (see
   [Add-ons and modules](#add-ons-and-modules-optional)). crDroid 12 fixes
   these in its builds from 14 December 2026 on.
 - **SUSFS 2.4.0 is the newer port.** Not included: the experimental SELinux
@@ -955,8 +1044,8 @@ sudo apt install clang-19 lld-19 llvm-19 flex bison bc libssl-dev zip \
 Build:
 
 ```sh
-git clone -b revenir-1.2-a16 https://github.com/b3zib3zi/kernel_xiaomi_cepheus
-cd kernel_xiaomi_cepheus
+git clone -b revenir-1.2-a16 https://github.com/b3zib3zi/revenir_kernel_xiaomi_cepheus
+cd revenir_kernel_xiaomi_cepheus
 ./build.sh
 ```
 
