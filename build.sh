@@ -14,7 +14,7 @@
 set -e
 
 # Version of this kernel and of the parts it carries
-REVENIR_VER="${REVENIR_VER:-1.2}"
+REVENIR_VER="${REVENIR_VER:-1.2.1}"
 ANDROID_VER="A15"
 KSUN_VER="3.4.2"
 SUSFS_VER="2.4.0"
@@ -45,7 +45,7 @@ export PATH="$LLVM_BIN:$PATH"
 
 # The kernel version (uname) stays neutral: 4.14.357-openela-perf, built by
 # build-user@build-host. Only the kernel log names the build, in one line at
-# boot ("reVeniR 1.2-<commit>"), which apps cannot read.
+# boot ("reVeniR 1.2.1-<commit>"), which apps cannot read.
 REVENIR_BUILD="${REVENIR_VER}-$(git -C "$KERNEL_DIR" rev-parse --short=10 HEAD 2>/dev/null || echo local)"
 
 MAKE_ARGS=(
