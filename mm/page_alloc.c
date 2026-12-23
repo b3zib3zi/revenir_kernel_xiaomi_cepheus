@@ -2189,6 +2189,14 @@ static void reserve_highatomic_pageblock(struct page *page, struct zone *zone,
 	unsigned long max_managed, flags;
 
 	/*
+	 * kswapd's headroom serves the same purpose. lmkd on the other hand
+	 * takes the reserve for free memory. With a large one it would not see
+	 * that everybody else has run out of memory.
+	 */
+	if (READ_ONCE(kswapd_headroom.full))
+		return;
+
+	/*
 	 * Limit the number reserved to 1 pageblock or roughly 1% of a zone.
 	 * Check is race-prone but harmless.
 	 */
