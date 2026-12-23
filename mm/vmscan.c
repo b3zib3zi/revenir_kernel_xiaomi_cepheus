@@ -6228,12 +6228,18 @@ static void age_active_anon(struct pglist_data *pgdat,
  * about: wake up kswapd when half of it is used, and let kswapd fill it up
  * again. Memory below the low watermarks then really means that kswapd cannot
  * keep up. lmkd compares the sum of all zones, so use the sum as well.
+ *
+ * Once both the swap space and the page cache are nearly used up, do the
+ * opposite: keep the free memory between the min and low watermarks. lmkd then
+ * sees the shortage and kills an app in time. Otherwise kswapd would hide it by
+ * evicting the page cache down to the last page, up to the point where the OOM
+ * killer has to step in.
  */
 struct kswapd_headroom kswapd_headroom __read_mostly;
 int kswapd_headroom_kbytes __read_mostly = -1;
 
-/* @low_pages: sum of the low watermarks plus lowmem reserves of all zones */
-void kswapd_headroom_setup(unsigned long low_pages)
+/* Sums of the min and low watermarks plus lowmem reserves of all zones */
+void kswapd_headroom_setup(unsigned long min_pages, unsigned long low_pages)
 {
 	unsigned long headroom = 0;
 
@@ -6242,18 +6248,31 @@ void kswapd_headroom_setup(unsigned long low_pages)
 				 kswapd_headroom_kbytes >> (PAGE_SHIFT - 10));
 
 	if (!headroom)
-		low_pages = 0;
+		min_pages = low_pages = 0;
 
+	WRITE_ONCE(kswapd_headroom.scarce, (min_pages + low_pages) / 2);
 	WRITE_ONCE(kswapd_headroom.low, low_pages);
 	WRITE_ONCE(kswapd_headroom.behind, low_pages + headroom / 4);
 	WRITE_ONCE(kswapd_headroom.wake, low_pages + headroom / 2);
 	WRITE_ONCE(kswapd_headroom.full, low_pages + headroom);
+	WRITE_ONCE(kswapd_headroom.file, headroom ? totalram_pages() / 16 : 0);
 }
 
 /* Without a headroom, kswapd always works against the watermarks */
 static bool kswapd_below(unsigned long mark)
 {
 	return kswapd_headroom_free() < mark || !kswapd_headroom_enabled();
+}
+
+/* Only killing helps now, don't let lmkd wait until enough stalls add up */
+static void kswapd_alert_lmkd(pg_data_t *pgdat)
+{
+	if (!READ_ONCE(kswapd_headroom.full) || !kswapd_memory_scarce() ||
+	    time_before(jiffies, pgdat->kswapd_next_alert))
+		return;
+
+	pgdat->kswapd_next_alert = jiffies + HZ / 10;
+	psi_memory_alert();
 }
 
 /*
@@ -6267,11 +6286,17 @@ static bool __pgdat_balanced(pg_data_t *pgdat, int order, int classzone_idx,
 {
 	int i;
 	unsigned long mark = -1;
+	bool scarce = false;
 	struct zone *zone;
 
-	if (classzone_idx < pgdat->nr_zones - 1 ||
-	    time_before(jiffies, READ_ONCE(pgdat->kswapd_headroom_retry)))
+	if (!target || classzone_idx < pgdat->nr_zones - 1) {
 		target = 0;
+	} else if (kswapd_memory_scarce()) {
+		scarce = true;
+		target = READ_ONCE(kswapd_headroom.scarce);
+	} else if (time_before(jiffies, READ_ONCE(pgdat->kswapd_headroom_retry))) {
+		target = 0;
+	}
 
 	for (i = 0; i <= classzone_idx; i++) {
 		zone = pgdat->node_zones + i;
@@ -6279,7 +6304,7 @@ static bool __pgdat_balanced(pg_data_t *pgdat, int order, int classzone_idx,
 		if (!managed_zone(zone))
 			continue;
 
-		mark = high_wmark_pages(zone);
+		mark = scarce ? min_wmark_pages(zone) : high_wmark_pages(zone);
 		if (zone_watermark_ok_safe(zone, order, mark, classzone_idx))
 			return kswapd_headroom_free() >= target;
 	}
@@ -6495,6 +6520,8 @@ static int balance_pgdat(pg_data_t *pgdat, int order, int classzone_idx)
 				psi_memstall_leave(&pflags);
 			stalled = stall;
 		}
+		if (stall)
+			kswapd_alert_lmkd(pgdat);
 
 		/*
 		 * Do some background aging of the anon list, to give
@@ -6735,6 +6762,7 @@ static int kswapd(void *p)
 	WRITE_ONCE(pgdat->kswapd_order, 0);
 	WRITE_ONCE(pgdat->kswapd_classzone_idx, MAX_NR_ZONES);
 	pgdat->kswapd_headroom_retry = jiffies;
+	pgdat->kswapd_next_alert = jiffies;
 	for ( ; ; ) {
 		bool ret;
 

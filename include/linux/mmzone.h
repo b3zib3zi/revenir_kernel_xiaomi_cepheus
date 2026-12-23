@@ -921,6 +921,7 @@ typedef struct pglist_data {
 	wait_queue_head_t kshrinkd_wait;
 	struct task_struct *kshrinkd;
 	unsigned long kswapd_headroom_retry;	/* no early reclaim until then */
+	unsigned long kswapd_next_alert;	/* limits the calls to lmkd */
 	int kshrinkd_kicked;		/* kswapd asks for a slab pass */
 	unsigned long kshrinkd_scanned;	/* LRU pages scanned since then */
 
