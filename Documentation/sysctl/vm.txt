@@ -33,6 +33,7 @@ Currently, these files are in /proc/sys/vm:
 - extra_free_kbytes
 - hugepages_treat_as_movable
 - hugetlb_shm_group
+- kswapd_headroom_kbytes
 - laptop_mode
 - legacy_va_layout
 - lowmem_reserve_ratio
@@ -306,6 +307,22 @@ hugetlb_shm_group
 
 hugetlb_shm_group contains group id that is allowed to create SysV
 shared memory segment using hugetlb page.
+
+==============================================================
+
+kswapd_headroom_kbytes:
+
+The amount of memory kswapd keeps free on top of the low watermarks of all
+zones. It starts when half of it is used, and goes to sleep once it is filled up.
+
+Without it, kswapd starts when the low watermarks are reached. Android's lmkd
+reads the same watermarks from /proc/zoneinfo and takes less free memory for a
+sign that kswapd cannot keep up. So it kills cached apps although plenty of
+memory could still be reclaimed. In contrast to watermark_scale_factor and
+extra_free_kbytes, the headroom does not change the watermarks lmkd compares
+with.
+
+The default is 2.5% of the memory, the maximum 1/8 of it. 0 turns it off.
 
 ==============================================================
 

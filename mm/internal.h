@@ -14,6 +14,7 @@
 #include <linux/fs.h>
 #include <linux/mm.h>
 #include <linux/pagemap.h>
+#include <linux/swap.h>
 #include <linux/tracepoint-defs.h>
 
 /*
@@ -188,6 +189,34 @@ extern void post_alloc_hook(struct page *page, unsigned int order,
 					gfp_t gfp_flags);
 extern int user_min_free_kbytes;
 extern atomic_long_t kswapd_waiters;
+
+/*
+ * The headroom kswapd keeps free above the low watermarks, in pages. All
+ * marks are 0 if it is switched off. See kswapd_headroom_setup().
+ */
+struct kswapd_headroom {
+	unsigned long low;	/* the low watermarks, where lmkd starts to kill */
+	unsigned long behind;	/* below: kswapd falls behind and speeds up */
+	unsigned long wake;	/* below: wake up kswapd */
+	unsigned long full;	/* above: kswapd may sleep */
+};
+extern struct kswapd_headroom kswapd_headroom;
+extern int kswapd_headroom_kbytes;
+extern void kswapd_headroom_setup(unsigned long low_pages);
+
+static inline bool kswapd_headroom_enabled(void)
+{
+	return READ_ONCE(kswapd_headroom.full);
+}
+
+/* Free memory as lmkd counts it: MemFree without CmaFree */
+static inline unsigned long kswapd_headroom_free(void)
+{
+	unsigned long free = global_zone_page_state(NR_FREE_PAGES);
+	unsigned long cma = global_zone_page_state(NR_FREE_CMA_PAGES);
+
+	return free > cma ? free - cma : 0;
+}
 extern atomic_long_t kshrinkd_waiters;
 
 #if defined CONFIG_COMPACTION || defined CONFIG_CMA

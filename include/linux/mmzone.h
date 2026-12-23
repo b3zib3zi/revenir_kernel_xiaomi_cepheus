@@ -920,6 +920,7 @@ typedef struct pglist_data {
 
 	wait_queue_head_t kshrinkd_wait;
 	struct task_struct *kshrinkd;
+	unsigned long kswapd_headroom_retry;	/* no early reclaim until then */
 
 #ifdef CONFIG_COMPACTION
 	int kcompactd_max_order;
