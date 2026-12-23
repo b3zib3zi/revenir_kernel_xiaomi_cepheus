@@ -322,6 +322,10 @@ memory could still be reclaimed. In contrast to watermark_scale_factor and
 extra_free_kbytes, the headroom does not change the watermarks lmkd compares
 with.
 
+Once less than 10% of the swap space and less than 1/16 of the memory as page
+cache are left, kswapd stops at half way between the min and low watermarks
+instead, and wakes up lmkd right away.
+
 The default is 2.5% of the memory, the maximum 1/8 of it. 0 turns it off.
 
 ==============================================================

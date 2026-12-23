@@ -195,18 +195,33 @@ extern atomic_long_t kswapd_waiters;
  * marks are 0 if it is switched off. See kswapd_headroom_setup().
  */
 struct kswapd_headroom {
+	unsigned long scarce;	/* the target when only killing helps */
 	unsigned long low;	/* the low watermarks, where lmkd starts to kill */
 	unsigned long behind;	/* below: kswapd falls behind and speeds up */
 	unsigned long wake;	/* below: wake up kswapd */
 	unsigned long full;	/* above: kswapd may sleep */
+	unsigned long file;	/* the page cache to keep when swap runs out */
 };
 extern struct kswapd_headroom kswapd_headroom;
 extern int kswapd_headroom_kbytes;
-extern void kswapd_headroom_setup(unsigned long low_pages);
+extern void kswapd_headroom_setup(unsigned long min_pages, unsigned long low_pages);
+
+/*
+ * With less than 10% of the swap space left, only the page cache can still be
+ * reclaimed. Once that is small as well, reclaim merely evicts what is needed
+ * again right away, and killing apps is the right thing to do.
+ */
+static inline bool kswapd_memory_scarce(void)
+{
+	return get_nr_swap_pages() <= total_swap_pages / 10 &&
+	       global_node_page_state(NR_ACTIVE_FILE) +
+	       global_node_page_state(NR_INACTIVE_FILE) <
+	       READ_ONCE(kswapd_headroom.file);
+}
 
 static inline bool kswapd_headroom_enabled(void)
 {
-	return READ_ONCE(kswapd_headroom.full);
+	return READ_ONCE(kswapd_headroom.full) && !kswapd_memory_scarce();
 }
 
 /* Free memory as lmkd counts it: MemFree without CmaFree */

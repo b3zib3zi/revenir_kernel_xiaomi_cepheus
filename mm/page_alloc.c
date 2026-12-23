@@ -7263,6 +7263,7 @@ static void calculate_totalreserve_pages(void)
 {
 	struct pglist_data *pgdat;
 	unsigned long reserve_pages = 0;
+	unsigned long min_pages = 0;
 	unsigned long low_pages = 0;
 	enum zone_type i, j;
 
@@ -7280,9 +7281,11 @@ static void calculate_totalreserve_pages(void)
 					max = zone->lowmem_reserve[j];
 			}
 
-			/* the limit below which lmkd kills */
-			if (populated_zone(zone))
+			/* the limits as lmkd calculates them */
+			if (populated_zone(zone)) {
+				min_pages += max + min_wmark_pages(zone);
 				low_pages += max + low_wmark_pages(zone);
+			}
 
 			/* we treat the high watermark as reserved pages. */
 			max += high_wmark_pages(zone);
@@ -7296,7 +7299,7 @@ static void calculate_totalreserve_pages(void)
 		}
 	}
 	totalreserve_pages = reserve_pages;
-	kswapd_headroom_setup(low_pages);
+	kswapd_headroom_setup(min_pages, low_pages);
 }
 
 /*
