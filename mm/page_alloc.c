@@ -2936,6 +2936,19 @@ static struct page *__rmqueue_pcplist(struct zone *zone, int migratetype,
 	return page;
 }
 
+/*
+ * Wake up kswapd while there is still headroom above the low watermarks. The
+ * slow path would only do it once the headroom is gone. zone->lock is not held.
+ */
+static inline void check_kswapd_headroom(struct zone *zone, gfp_t gfp_flags)
+{
+	if (kswapd_headroom_free() < READ_ONCE(kswapd_headroom.wake) &&
+	    (gfp_flags & __GFP_KSWAPD_RECLAIM) &&
+	    waitqueue_active(&zone->zone_pgdat->kswapd_wait) &&
+	    kswapd_headroom_enabled())
+		wakeup_kswapd(zone, 0, zone->zone_pgdat->nr_zones - 1);
+}
+
 /* Lock and remove page from the per-cpu list */
 static struct page *rmqueue_pcplist(struct zone *preferred_zone,
 			struct zone *zone, unsigned int order,
@@ -2945,16 +2958,24 @@ static struct page *rmqueue_pcplist(struct zone *preferred_zone,
 	bool cold = ((gfp_flags & __GFP_COLD) != 0);
 	struct page *page;
 	unsigned long flags;
+	bool refilled;
+	int count;
 
 	local_irq_save(flags);
 	pcp = &this_cpu_ptr(zone->pageset)->pcp;
+	count = pcp->count;
 	page = __rmqueue_pcplist(zone,  migratetype, cold, pcp,
 				 gfp_flags);
+	refilled = pcp->count >= count;
 	if (page) {
 		__count_zid_vm_events(PGALLOC, page_zonenum(page), 1 << order);
 		zone_statistics(preferred_zone, zone);
 	}
 	local_irq_restore(flags);
+
+	/* free pages only drop when a list is refilled, so look only then */
+	if (refilled)
+		check_kswapd_headroom(zone, gfp_flags);
 	return page;
 }
 
@@ -3009,6 +3030,7 @@ struct page *rmqueue(struct zone *preferred_zone,
 	__count_zid_vm_events(PGALLOC, page_zonenum(page), 1 << order);
 	zone_statistics(preferred_zone, zone);
 	local_irq_restore(flags);
+	check_kswapd_headroom(zone, gfp_flags);
 
 out:
 	VM_BUG_ON_PAGE(page && bad_range(zone, page), page);
@@ -7241,6 +7263,7 @@ static void calculate_totalreserve_pages(void)
 {
 	struct pglist_data *pgdat;
 	unsigned long reserve_pages = 0;
+	unsigned long low_pages = 0;
 	enum zone_type i, j;
 
 	for_each_online_pgdat(pgdat) {
@@ -7257,6 +7280,10 @@ static void calculate_totalreserve_pages(void)
 					max = zone->lowmem_reserve[j];
 			}
 
+			/* the limit below which lmkd kills */
+			if (populated_zone(zone))
+				low_pages += max + low_wmark_pages(zone);
+
 			/* we treat the high watermark as reserved pages. */
 			max += high_wmark_pages(zone);
 
@@ -7269,6 +7296,7 @@ static void calculate_totalreserve_pages(void)
 		}
 	}
 	totalreserve_pages = reserve_pages;
+	kswapd_headroom_setup(low_pages);
 }
 
 /*
@@ -7435,6 +7463,9 @@ int __meminit init_per_zone_wmark_min(void)
 		pr_warn("min_free_kbytes is not updated to %d because user defined value %d is preferred\n",
 				new_min_free_kbytes, user_min_free_kbytes);
 	}
+	/* 2.5% of the memory, unless it was set already */
+	if (kswapd_headroom_kbytes < 0)
+		kswapd_headroom_kbytes = lowmem_kbytes / 40;
 	setup_per_zone_wmarks();
 	refresh_zone_stat_thresholds();
 	setup_per_zone_lowmem_reserve();
