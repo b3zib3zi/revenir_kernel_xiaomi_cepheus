@@ -23,9 +23,38 @@ was released as REVENIR.
 
 ## What's new in 1.2.1
 
-reVeniR 1.2.1 is a small update to 1.2: a few fixes and a much quieter
-kernel log.
+reVeniR 1.2.1 is a bug fix update to 1.2: 60 fixes from a review of the
+kernel code, among them several security fixes, tighter limits for what
+apps can reach through the GPU, and a much quieter kernel log.
 
+- **60 fixes from a review of the kernel code.** Most of them come from
+  upstream Linux and correct rare crashes, hangs and data loss. Some close
+  security holes. Three of those were reported as used in targeted attacks:
+  CVE-2025-38352 in the CPU timers, CVE-2024-53197 in the USB audio driver
+  and CVE-2024-50302 in the USB input driver. See
+  [Fixes from the code review](#fixes-from-the-code-review).
+- **Apps can no longer reach the power controller of the GPU.** The commands
+  that an app sends to the GPU may only touch certain GPU registers. The
+  list of protected registers was old and left large areas open, among them
+  the unit that controls the GPU's clock and power (GMU). The kernel now
+  uses the newer list from Qualcomm, which covers these areas too. It comes
+  from the LineageOS sm8150 kernel and matches the one in upstream Linux
+  almost line by line. Clocks and voltages stay the same.
+- **Woken tasks are no longer sent to a busy core by mistake.** When one
+  task wakes another, the scheduler checks whether both should run on the
+  same core. It read the answer "no preference" as "yes", so the woken task
+  could end up behind others that were already waiting there. A second
+  change takes back an upstream patch for the load balancer that upstream
+  itself has reverted, because it could keep a core busy for too long.
+- **The CPU limits per app group (uclamp) hold in two more cases.** A task
+  without a limit that shared a core with a background task could be held at
+  the limit of the background task until it slept the next time. And the
+  minimum of a core could be overwritten while other tasks on it still
+  counted on it.
+- **The infrared sender handles its buffer correctly.** A program that
+  raised the length of the signal twice could write into memory that was
+  already freed, and sending without a length leaked 150 KB. Remote control
+  apps work as before.
 - **A rare permanent hang is fixed.** Many kernel locks are read-write
   semaphores (rwsem), for example the one that guards the memory of an app.
   When an app was closed by force while it waited for such a lock, and a
@@ -77,8 +106,61 @@ kernel log.
     (IPC logging) is turned off
 
 Everything else stays as in 1.2. In our app launch tests, the lock fixes
-made no measurable difference to launch times. 1.2.1 comes in the same four
-builds and from the same branches (`revenir-1.2-*`) as 1.2.
+made no measurable difference to launch times, and a test build with most of
+the review fixes was not slower either. 1.2.1 comes in the same four builds
+and from the same branches (`revenir-1.2-*`) as 1.2.
+
+### Fixes from the code review
+
+We compared the kernel with upstream Linux, OpenELA and LineageOS and ran
+two code checkers (clang and smatch) over it. Most of these problems are
+rare, and no tester has reported one of them.
+
+- **Memory (6):** when two threads needed the same page from the compressed
+  swap (zram) at the same moment, one of them could get an old copy, which
+  damages the data of the app. Two more fixes for the same code avoid
+  endless retries and needless waiting. The page allocator could also take a
+  memory zone that was nearly used up for one with enough free pages,
+  network buffers from the emergency reserve were kept in use after memory
+  was free again, and one memory barrier was missing.
+- **Locks (3):** a missing memory barrier could damage the queue of tasks
+  that wait for a mutex or a read-write semaphore. Two more barriers were
+  missing in rt-mutex and in the bit wait functions.
+- **Binder (6):** three use-after-free errors, one of them CVE-2023-21255,
+  two leaks, and a missed wake-up that could leave a thread waiting forever.
+- **Timers and signals (7):** a race when a task exits while its CPU timers
+  run (CVE-2025-38352), two reference leaks in the same code, timers that
+  could expire too early, a clock value that could be computed from mixed
+  data, wrong handling of negative times, and signals that could be
+  delivered while they were blocked.
+- **CPU and cgroups (4):** Arm lists an erratum for the automatic tracking
+  of changed pages (DBM) on the little cores. The kernel now leaves it off
+  there, as upstream Linux does. Also a crash during a reboot when a core is
+  switched off at the same moment, and two cases where a task could be
+  skipped when the tasks of a cgroup are listed.
+- **Storage (11):** nine fixes for F2FS: a deadlock, a case where a freshly
+  saved file could be lost after a sudden power loss, and seven fixes for
+  garbage collection, direct writes and error handling. Two fixes for FUSE,
+  which sits behind `/sdcard`: opening a file for overwriting could
+  deadlock.
+- **USB (6):** out-of-bounds writes with manipulated USB audio devices
+  (CVE-2024-53197 and one more), kernel memory that manipulated USB input
+  devices could read (CVE-2024-50302), and three fixes for the phone as a
+  USB device, among them USB tethering over NCM.
+- **Network (6):** two races in packet sockets, one of them a
+  use-after-free, two length checks for IPv6 headers, and two pointers that
+  were left behind when a socket could not be created.
+- **Other drivers (10):** the link to the modem and the DSPs (glink) could
+  use a channel that was already freed or read a message too early. A list
+  in the diag driver was changed without its lock. Two camera functions read
+  a length from shared memory twice, so it could change after the check. The
+  camera sensor driver ignored every request to drop waiting frames. Two
+  error paths of shared buffers (dma-buf) freed something twice or used an
+  empty pointer. The diagnostic files of the touch driver used wrong buffer
+  sizes and leaked memory.
+- **Simple LMK (1):** the 2 seconds that protect the apps you see could
+  already be over at the start of a new shortage, because an old shortage
+  was still being counted.
 
 ## What's new in 1.2
 
@@ -963,6 +1045,14 @@ adapted to the 4.14 code.
   FastRPC library
 - Since 1.2.1: input checks of the thermal settings files
 - Since 1.2.1: less than half as many lines in the kernel log
+- Since 1.2.1: 60 fixes from a review of the kernel code, including
+  CVE-2023-21255, CVE-2024-50302, CVE-2024-53197 and CVE-2025-38352
+  (see [Fixes from the code review](#fixes-from-the-code-review))
+- Since 1.2.1: command streams from apps can no longer reach the GPU's power
+  controller (GMU) and other protected GPU registers
+- Since 1.2.1: two scheduler fixes for woken tasks and the load balancer, and
+  two for the CPU limits per app group (uclamp)
+- Since 1.2.1: buffer handling of the infrared sender
 
 ## Known limitations
 
@@ -1084,7 +1174,8 @@ reVeniR only exists because of the work of others. Thank you to:
   **ShevT** for the devpts fix
 - the **OpenELA** project for keeping the 4.14 LTS kernel alive
 - the **LineageOS** sm8150 maintainers (xiaomi-sm8150-devs), whose kernel the
-  1.1 security fixes are taken from, and the Qualcomm engineers who wrote them
+  1.1 security fixes and some of the 1.2.1 fixes are taken from, and the
+  Qualcomm engineers who wrote them
 - the upstream Linux developers whose patches are backported here
 - **osm0sis** for AnyKernel3
 - everyone who tested the builds and reported back
