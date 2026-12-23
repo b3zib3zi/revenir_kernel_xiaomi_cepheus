@@ -6347,6 +6347,32 @@ static bool prepare_kswapd_sleep(pg_data_t *pgdat, int order, int classzone_idx,
 }
 
 /*
+ * kshrinkd shrinks the slab caches, but only while an allocation is in the slow
+ * path. Now that kswapd frees most memory ahead of that, let it ask for a pass
+ * over the slab caches each time it has scanned the same share of the LRU
+ * lists, which keeps both in balance.
+ */
+#define KSHRINKD_PRIORITY	(DEF_PRIORITY - 3)
+
+static void kswapd_kick_kshrinkd(pg_data_t *pgdat, unsigned long nr_scanned)
+{
+	unsigned long nr_lru = node_page_state(pgdat, NR_ACTIVE_FILE) +
+			       node_page_state(pgdat, NR_INACTIVE_FILE);
+
+	if (get_nr_swap_pages() > 0)
+		nr_lru += node_page_state(pgdat, NR_ACTIVE_ANON) +
+			  node_page_state(pgdat, NR_INACTIVE_ANON);
+
+	pgdat->kshrinkd_scanned += nr_scanned;
+	if (pgdat->kshrinkd_scanned <= nr_lru >> KSHRINKD_PRIORITY)
+		return;
+
+	pgdat->kshrinkd_scanned = 0;
+	WRITE_ONCE(pgdat->kshrinkd_kicked, 1);
+	wake_up_interruptible(&pgdat->kshrinkd_wait);
+}
+
+/*
  * kswapd shrinks a node of pages that are at or below the highest usable
  * zone that is currently unbalanced.
  *
@@ -6375,6 +6401,7 @@ static bool kswapd_shrink_node(pg_data_t *pgdat,
 	 * now pressure is applied based on node LRU order.
 	 */
 	shrink_node(pgdat, sc);
+	kswapd_kick_kshrinkd(pgdat, sc->nr_scanned);
 
 	/*
 	 * Fragmentation may mean that the system cannot be rebalanced for
@@ -6771,9 +6798,14 @@ static int kshrinkd(void *pgdat)
 
 		wait_event_freezable(p->kshrinkd_wait,
 				     (stop = kthread_should_stop()) ||
-				     atomic_long_read(&kshrinkd_waiters));
+				     atomic_long_read(&kshrinkd_waiters) ||
+				     READ_ONCE(p->kshrinkd_kicked));
 		if (unlikely(stop))
 			break;
+
+		/* One pass that matches what kswapd has scanned meanwhile */
+		if (xchg(&p->kshrinkd_kicked, 0))
+			pri = KSHRINKD_PRIORITY;
 
 		/* Shrink slabs on both kswapd and direct reclaimers' behalf */
 		while (1) {
@@ -6830,7 +6862,8 @@ void wakeup_kswapd(struct zone *zone, int order, enum zone_type classzone_idx)
 
 	trace_mm_vmscan_wakeup_kswapd(pgdat->node_id, classzone_idx, order);
 	wake_up_interruptible(&pgdat->kswapd_wait);
-	wake_up_interruptible(&pgdat->kshrinkd_wait);
+	if (atomic_long_read(&kshrinkd_waiters))
+		wake_up_interruptible(&pgdat->kshrinkd_wait);
 }
 
 #ifdef CONFIG_HIBERNATION
