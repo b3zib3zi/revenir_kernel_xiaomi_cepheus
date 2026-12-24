@@ -332,13 +332,6 @@ config TUN_VNET_CROSS_LE
 	  Unless you have a little-endian system hosting a big-endian virtual
 	  machine with a legacy virtio NIC, you should say N.
 
-config VETH
-	tristate "Virtual ethernet pair device"
-	---help---
-	  This device is a local ethernet tunnel. Devices are created in pairs.
-	  When one end receives the packet it appears on its pair and vice
-	  versa.
-
 config NLMON
 	tristate "Virtual netlink monitoring device"
 	---help---
@@ -361,15 +354,9 @@ config NET_VRF
 
 endif # NET_CORE
 
-source "drivers/net/caif/Kconfig"
-
-source "drivers/net/dsa/Kconfig"
-
 source "drivers/net/ethernet/Kconfig"
 
 source "drivers/net/phy/Kconfig"
-
-source "drivers/net/plip/Kconfig"
 
 source "drivers/net/ppp/Kconfig"
 
@@ -378,8 +365,6 @@ source "drivers/net/slip/Kconfig"
 source "drivers/net/usb/Kconfig"
 
 source "drivers/net/wireless/Kconfig"
-
-source "drivers/net/wimax/Kconfig"
 
 source "drivers/net/wan/Kconfig"
 
