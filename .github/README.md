@@ -25,7 +25,8 @@ was released as REVENIR.
 
 reVeniR 1.2.1 is a bug fix update to 1.2: 60 fixes from a review of the
 kernel code, among them several security fixes, tighter limits for what
-apps can reach through the GPU, and a much quieter kernel log.
+apps can reach through the GPU, more free memory from frozen background apps,
+and a much quieter kernel log.
 
 - **60 fixes from a review of the kernel code.** Most of them come from
   upstream Linux and correct rare crashes, hangs and data loss. Some close
@@ -46,6 +47,17 @@ apps can reach through the GPU, and a much quieter kernel log.
   could end up behind others that were already waiting there. A second
   change takes back an upstream patch for the load balancer that upstream
   itself has reverted, because it could keep a core busy for too long.
+- **Android can move the memory of frozen background apps to zram early.**
+  Android freezes apps in the background and then asks the kernel to move
+  their memory to the compressed swap (zram), before memory runs short. The
+  kernel did not know that request (`process_madvise()`), so every attempt
+  did nothing. It now works, for frozen apps on crDroid 12 and also for
+  system processes on crDroid 11. This leaves more free memory for the app
+  you use. In an emulator test with 14 frozen apps next to a large one,
+  Simple LMK closed none of them; before, it closed 4 to 8. If you open an
+  app while its memory is being moved, the kernel stops, so the app hardly
+  has to wait. The changes come from upstream Linux, the stop is our own
+  addition.
 - **The CPU limits per app group (uclamp) hold in two more cases.** A task
   without a limit that shared a core with a background task could be held at
   the limit of the background task until it slept the next time. And the
@@ -1050,6 +1062,8 @@ adapted to the 4.14 code.
   (see [Fixes from the code review](#fixes-from-the-code-review))
 - Since 1.2.1: command streams from apps can no longer reach the GPU's power
   controller (GMU) and other protected GPU registers
+- Since 1.2.1: Android can move the memory of frozen background apps to
+  zram early (`process_madvise()`)
 - Since 1.2.1: two scheduler fixes for woken tasks and the load balancer, and
   two for the CPU limits per app group (uclamp)
 - Since 1.2.1: buffer handling of the infrared sender
