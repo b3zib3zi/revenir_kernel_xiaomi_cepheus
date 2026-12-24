@@ -57,11 +57,6 @@ config VIDEOBUF_VMALLOC
 	tristate
 	select VIDEOBUF_GEN
 
-config VIDEOBUF_DMA_CONTIG
-	tristate
-	depends on HAS_DMA
-	select VIDEOBUF_GEN
-
 config VIDEOBUF_DVB
 	tristate
 	select VIDEOBUF_GEN
@@ -96,13 +91,6 @@ config VIDEOBUF2_DMA_SG
 
 config V4L2_LOOPBACK
 	tristate "v4l2loopback driver"
-	---help---
-	Enable v4l2loopback support, it allows to create
-	"virtual video devices". Normal (v4l2) applications will
-	read these devices as if they were ordinary video devices.
-
-config V4L2_LOOPBACK_V2
-	tristate "v4l2loopback_v2 driver"
 	---help---
 	Enable v4l2loopback support, it allows to create
 	"virtual video devices". Normal (v4l2) applications will
