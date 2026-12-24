@@ -112,8 +112,6 @@ config SND_SOC_WCD9360
 	tristate "SND_SOC_WCD9360"
 config SND_SOC_WCD9XXX_V2
 	tristate "SND_SOC_WCD9XXX_V2"
-config SND_SOC_WCD_CPE
-	tristate "SND_SOC_WCD_CPE"
 config SND_SOC_WCD_DSP_MGR
 	tristate "SND_SOC_WCD_DSP_MGR"
 config SND_SOC_WCD_MBHC
