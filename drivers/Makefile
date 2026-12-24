@@ -15,9 +15,6 @@ obj-$(CONFIG_PINCTRL)		+= pinctrl/
 obj-$(CONFIG_GPIOLIB)		+= gpio/
 obj-y				+= pwm/
 
-# PCI dwc controller drivers
-obj-y				+= pci/dwc/
-
 obj-y				+= video/
 
 # PnP must come after ACPI since it will eventually need to check if acpi
