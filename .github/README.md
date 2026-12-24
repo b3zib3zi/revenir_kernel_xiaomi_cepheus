@@ -16,16 +16,62 @@ was released as REVENIR.
 
 **[Download the latest release](https://github.com/b3zib3zi/revenir_kernel_xiaomi_cepheus/releases)**
 
-> This branch holds **reVeniR 1.2.1**, the current release. As with any
-> kernel, keep a backup of your current boot image before you flash.
+> This is the **cleanup branch**: reVeniR 1.2.1 for Android 16 with SUSFS
+> 2.4.0, without the code that the Mi 9 never uses. It is still being
+> tested, see [Cleaned up source](#cleaned-up-source). The normal 1.2.1 is
+> in `revenir-1.2-a16-susfs-2.4.0`. As with any kernel, keep a backup of
+> your current boot image before you flash.
 
 ---
+
+## Cleaned up source
+
+This branch has the same features and fixes as `revenir-1.2-a16-susfs-2.4.0`,
+but only the code that a Mi 9 can use.
+
+| | Normal 1.2.1 | This branch |
+|---|---|---|
+| Files | 72,036 | 21,559 |
+| Size of the source | 1070 MB | 297 MB |
+| Kernel image (`Image.gz-dtb`) | 17.8 MB | 16.2 MB |
+
+**Code that was never built for the Mi 9.** This is the largest part: other
+phones and processors, PC hardware such as PCI, SATA and graphics cards,
+virtual machines, and chips that are not in this phone. Removing it does not
+change the finished kernel. Drivers for things you can plug in over USB or
+pair over Bluetooth stay.
+
+**Drivers that were built in, but have no hardware on the Mi 9:**
+
+- Audio: the TAS2557 speaker amplifier and the processing engine of the
+  WCD9335. The Mi 9 uses the CS35L41 and the WCD934x.
+- Touch and input: the touch firmware of two other phones, the driver
+  for panels without their own touch controller, and PS/2 keyboards.
+- Vibration and infrared: two vibrator drivers and one infrared driver of
+  other phones. The Mi 9 uses other drivers for both.
+- Power and temperature: the USB port protection of the Pixel phones, the
+  bias supply for LCD panels and the temperature sensors of the modem that
+  the Mi 9 does not list.
+- Processor: the device trees of the first SM8150 revision and of the
+  SM8150P, the storage PHYs of other processors, two bus monitors of older
+  processors and a few small drivers without a device.
+
+**It is meant for all versions of the Mi 9.** The display variants, both
+suppliers of the 3300 mAh battery and the storage chips are untouched. We
+compared the kernel logs of three phones, two global ones (64 and 128 GB)
+and a Chinese one with 8/256 GB. They use the same processor revision, touch
+firmware, speaker amplifier and audio codec, and none of them uses a removed
+driver. We have no log of the 12 GB Transparent Edition yet.
+
+If something works with the normal 1.2.1 but not with this version, please
+[report it](#reporting-a-problem) and say that you use the cleanup build.
 
 ## What's new in 1.2.1
 
 reVeniR 1.2.1 is a bug fix update to 1.2: 60 fixes from a review of the
 kernel code, among them several security fixes, tighter limits for what
 apps can reach through the GPU, more free memory from frozen background apps,
+fixes for a stuck fingerprint light and for slow uploads over USB tethering,
 and a much quieter kernel log.
 
 - **60 fixes from a review of the kernel code.** Most of them come from
@@ -58,6 +104,19 @@ and a much quieter kernel log.
   app while its memory is being moved, the kernel stops, so the app hardly
   has to wait. The changes come from upstream Linux, the stop is our own
   addition.
+- **The fingerprint light no longer gets stuck.** If the finger left the
+  sensor in the moment the touch controller was restarting, the kernel never
+  noticed. The light then stayed on until the screen turned off, or an
+  invisible finger stayed on the screen after the unlock. The kernel no
+  longer restarts the controller while a finger is on the screen, and it
+  checks shortly after a wake-up whether the finger is still there. This
+  happened only rarely.
+- **CUBIC is now the default for TCP connections.** The kernel used BBR2,
+  which can be very slow when the phone sends data. A tester measured
+  16 Mbit/s with BBR2 from the phone to a PC over USB tethering, and
+  320 Mbit/s with Reno, another standard method. CUBIC was not part of that
+  test, but it is the default of Linux and Android. It was not built in
+  before. BBR and BBR2 are still there, see [TCP congestion control](#tcp-congestion-control).
 - **The CPU limits per app group (uclamp) hold in two more cases.** A task
   without a limit that shared a core with a background task could be held at
   the limit of the background task until it slept the next time. And the
@@ -119,8 +178,26 @@ and a much quieter kernel log.
 
 Everything else stays as in 1.2. In our app launch tests, the lock fixes
 made no measurable difference to launch times, and a test build with most of
-the review fixes was not slower either. 1.2.1 comes in the same four builds
-and from the same branches (`revenir-1.2-*`) as 1.2.
+the review fixes was not slower either. The normal 1.2.1 comes in the same
+four builds and from the same branches (`revenir-1.2-*`) as 1.2.
+
+### TCP congestion control
+
+This setting decides how fast the phone sends data over TCP. It does not
+change how fast it receives data. To see which method is active and which
+ones are available:
+
+```sh
+su -c 'sysctl net.ipv4.tcp_congestion_control net.ipv4.tcp_available_congestion_control'
+```
+
+To use BBR2 until the next reboot:
+
+```sh
+su -c 'sysctl -w net.ipv4.tcp_congestion_control=bbr2'
+```
+
+It applies to new connections.
 
 ### Fixes from the code review
 
@@ -499,7 +576,8 @@ display options.
   listed a TI TAS2557 amplifier, which only the Mi Mix 3 5G has. The Mi 9
   uses the Cirrus CS35L41, and its sound card never used the TAS2557. The
   kernel's own device tree now marks that amplifier as not present, so this
-  works with the ROM's dtbo. Reported by a reVeniR tester.
+  works with the ROM's dtbo. This branch no longer has the driver at all.
+  Reported by a reVeniR tester.
 - **Unused audio interfaces:** every boot logged
   `invalid device ID 24578`, `invalid DT intf name senary` and two
   `probe of soc:qcom,msm-dai-tdm-sen-rx failed with error -22` lines (rx and
@@ -722,6 +800,9 @@ Two messages still appear on crDroid, see
 |---|---|---|
 | **Android 14 / 15** (e.g. crDroid 10, 11) | `revenir-1.2-a15` | `revenir-1.2-a15-susfs-2.4.0` |
 | **Android 16** (e.g. crDroid 12) | `revenir-1.2-a16` | `revenir-1.2-a16-susfs-2.4.0` |
+
+This branch, `revenir-1.2-a16-susfs-2.4.0-cleanup`, is a test version of the
+build for Android 16 with SUSFS 2.4.0.
 
 Each name is the source branch of that build. The sources of 1.1 stay in
 the `revenir-1.1-*` branches, those of 1.0 in the branches without a
@@ -965,6 +1046,8 @@ brightness no longer leaves the picture darkened.
 - **GPU**: frequency/voltage table based on InfiniR, up to **765 MHz**
 - **Scheduler**: CPU limits per app group (uclamp) with defaults tuned for
   the Mi 9, since 1.2 (see [Scheduler (uclamp)](#scheduler-uclamp))
+- **Network**: CUBIC by default, BBR and BBR2 available
+  (see [TCP congestion control](#tcp-congestion-control))
 - **Display**: optional refresh rate from 66 to 90 Hz, not recommended
   because it can damage the panel
   (see [Display refresh rate](#display-refresh-rate-optional-not-recommended))
@@ -1067,6 +1150,9 @@ adapted to the 4.14 code.
 - Since 1.2.1: two scheduler fixes for woken tasks and the load balancer, and
   two for the CPU limits per app group (uclamp)
 - Since 1.2.1: buffer handling of the infrared sender
+- Since 1.2.1: the fingerprint light and a finger on the sensor no longer
+  get stuck when the touch controller restarts
+- Since 1.2.1: CUBIC instead of BBR2 as the default for TCP connections
 
 ## Known limitations
 
@@ -1148,7 +1234,7 @@ sudo apt install clang-19 lld-19 llvm-19 flex bison bc libssl-dev zip \
 Build:
 
 ```sh
-git clone -b revenir-1.2-a16 https://github.com/b3zib3zi/revenir_kernel_xiaomi_cepheus
+git clone -b revenir-1.2-a16-susfs-2.4.0-cleanup https://github.com/b3zib3zi/revenir_kernel_xiaomi_cepheus
 cd revenir_kernel_xiaomi_cepheus
 ./build.sh
 ```
