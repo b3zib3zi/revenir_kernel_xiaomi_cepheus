@@ -21,8 +21,6 @@ source "drivers/misc/Kconfig"
 
 source "drivers/scsi/Kconfig"
 
-source "drivers/ata/Kconfig"
-
 source "drivers/md/Kconfig"
 
 source "drivers/target/Kconfig"
@@ -58,10 +56,6 @@ source "drivers/hwmon/Kconfig"
 source "drivers/thermal/Kconfig"
 
 source "drivers/watchdog/Kconfig"
-
-source "drivers/ssb/Kconfig"
-
-source "drivers/bcma/Kconfig"
 
 source "drivers/mfd/Kconfig"
 
