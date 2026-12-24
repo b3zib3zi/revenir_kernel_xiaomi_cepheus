@@ -96,8 +96,6 @@ config SND_SOC_SM6150
 	tristate "SND_SOC_SM6150"
 config SND_SOC_SM8150
 	tristate "SND_SOC_SM8150"
-config SND_SOC_TAS2557
-	tristate "SND_SOC_TAS2557"
 config SND_SOC_TFA9874
 	tristate "SND_SOC_TFA9874"
 config SND_SOC_TFA9874_FOR_DAVI
@@ -132,12 +130,6 @@ config SOUNDWIRE_MSTR_CTRL
 	tristate "SOUNDWIRE_MSTR_CTRL"
 config SOUNDWIRE_WCD_CTRL
 	tristate "SOUNDWIRE_WCD_CTRL"
-config TAS2557_REGMAP
-        tristate "TAS2557_REGMAP"
-config TAS2557_CODEC
-        tristate "TAS2557_CODEC"
-config TAS2557_MISC
-        tristate "TAS2557_MISC"
 config USE_DEV_CTRL_VOLUME
 	tristate "USE_DEV_CTRL_VOLUME"
 config USE_Q6_32CH_SUPPORT
