@@ -10,4 +10,3 @@ obj-$(CONFIG_POWER_SUPPLY)	+= power_supply.o
 obj-$(CONFIG_TEST_POWER)	+= test_power.o
 
 obj-$(CONFIG_ARCH_QCOM)		+= qcom/
-obj-y 				+= google/
