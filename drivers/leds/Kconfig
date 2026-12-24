@@ -63,21 +63,6 @@ config LEDS_USER
 	  support in kernel. To compile this driver as a module, choose 'm' here:
 	  the module will be called uleds.
 
-config LEDS_QPNP_VIBRATOR_LDO
-	tristate "Vibrator-LDO support for QPNP PMIC"
-	depends on LEDS_CLASS && MFD_SPMI_PMIC
-	help
-	  This option enables device driver support for the vibrator-ldo
-	  peripheral found on Qualcomm Technologies, Inc. QPNP PMICs.
-	  The vibrator-ldo peripheral is capable of driving ERM vibrators.
-
-config LEDS_VIBRATOR_GPIO
-	tristate "Vibrator GPIO driver"
-	depends on LEDS_CLASS && GPIOLIB
-	depends on OF
-	help
-	 This option enables support for GPIO based vibrator.
-
 comment "LED Triggers"
 source "drivers/leds/trigger/Kconfig"
 
