@@ -19,8 +19,6 @@ config TEST_POWER
 	help
 	  This driver is used for testing. It's safe to say M here.
 
-source "drivers/power/supply/google/Kconfig"
-
 source "drivers/power/supply/qcom/Kconfig"
 
 endif # POWER_SUPPLY
