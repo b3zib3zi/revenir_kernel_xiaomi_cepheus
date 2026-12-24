@@ -12,17 +12,6 @@ menuconfig INPUT_MISC
 
 if INPUT_MISC
 
-config INPUT_HBTP_INPUT
-	tristate "HBTP input driver support"
-	help
-	  This option enables an input driver for the host based touch
-	  processing.
-
-	  Say Y to enable HBTP input driver.
-
-	  To compile this driver as a module, choose M here: the
-	  module will be called hbtp_input.
-
 config INPUT_QPNP_POWER_ON
 	tristate "QPNP PMIC Power-on support"
 	depends on SPMI
