@@ -119,7 +119,6 @@ config QCOM_SDXPRAIRIE_LLCC
 	  data required to configure LLCC so that clients can start using the
 	  LLCC slices.
 
-
 config QCOM_LLCC_AMON
 	tristate "Qualcomm Technologies, Inc. LLCC Activity Monitor(AMON) driver"
 	depends on QCOM_LLCC
@@ -682,7 +681,7 @@ config MSM_SPCOM
 	  or server is allowed per logical channel.
 
 config MSM_TZ_SMMU
-	depends on ARCH_MSM8953 || ARCH_QCS405 || ARCH_QCS403 || ARCH_SDM429W || ARCH_SA2150P || ARCH_SA2145P
+	depends on ARCH_MSM8953 || ARCH_QCS405 || ARCH_QCS403 || ARCH_SDM429W
 	bool "Helper functions for SMMU configuration through TZ"
 	help
 	  Say 'Y' here for targets that need to call into TZ to configure
@@ -1037,7 +1036,6 @@ config MSM_BAM_DMUX
                 Single user space client can open device node for communication
                 from hardware. Hardware will provide access to read
                 registers and read/write AHB memory in the device.
-
 
         config MSM_BGCOM
         bool "Provide APIs to communicate with Blackghost chipset"
