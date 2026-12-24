@@ -15,24 +15,4 @@ config QCOM_EBI2
 	  Interface 2, which can be used to connect things like NAND Flash,
 	  SRAM, ethernet adapters, FPGAs and LCD displays.
 
-config SUNXI_RSB
-	tristate "Allwinner sunXi Reduced Serial Bus Driver"
-	  default ARM64
-	  depends on ARCH_SUNXI
-	  select REGMAP
-	  help
-	  Say y here to enable support for Allwinner's Reduced Serial Bus
-	  (RSB) support. This controller is responsible for communicating
-	  with various RSB based devices, such as AXP223, AXP8XX PMICs,
-	  and AC100/AC200 ICs.
-
-config VEXPRESS_CONFIG
-	bool "Versatile Express configuration bus"
-	depends on ARM64
-	depends on OF
-	select REGMAP
-	help
-	  Platform configuration infrastructure for the ARM Ltd.
-	  Versatile Express.
-
 endmenu
