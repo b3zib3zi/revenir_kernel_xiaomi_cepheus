@@ -16,11 +16,22 @@ was released as REVENIR.
 
 **[Download the latest release](https://github.com/b3zib3zi/revenir_kernel_xiaomi_cepheus/releases)**
 
-> This is the **cleanup branch**: reVeniR 1.2.1 for Android 16 with SUSFS
-> 2.4.0, without the code that the Mi 9 never uses. It is still being
-> tested, see [Cleaned up source](#cleaned-up-source). The normal 1.2.1 is
-> in `revenir-1.2-a16-susfs-2.4.0`. As with any kernel, keep a backup of
-> your current boot image before you flash.
+> This branch is the development version of **reVeniR 1.3** for Android 16
+> with SUSFS 2.4.0. There is no 1.3 release yet. As with any kernel, keep a
+> backup of your current boot image before you flash.
+>
+> It is based on the cleaned up source of 1.2.1
+> (`revenir-1.2-a16-susfs-2.4.0-cleanup`), which the rest of this page
+> describes. The difference is how it handles a shortage of memory:
+>
+> - Android's own low memory killer daemon (lmkd) closes apps, based on the
+>   memory pressure (PSI) that the kernel reports. 1.2.1 uses Simple LMK in
+>   the kernel, so everything this page says about Simple LMK does not apply
+>   here.
+> - The kernel starts to free memory earlier, so that lmkd only closes apps
+>   when memory really runs out.
+> - The ROM sets the size of the compressed swap (zram). 1.2.1 always uses
+>   6 GB.
 
 ---
 
