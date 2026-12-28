@@ -71,8 +71,8 @@ If something works with the normal 1.2.1 but not with this version, please
 reVeniR 1.2.1 is a bug fix update to 1.2: 60 fixes from a review of the
 kernel code, among them several security fixes, tighter limits for what
 apps can reach through the GPU, more free memory from frozen background apps,
-fixes for a stuck fingerprint light and for slow uploads over USB tethering,
-and a much quieter kernel log.
+fixes for a stuck fingerprint light, for slow uploads over USB tethering and
+for slow charging with some USB-C chargers, and a much quieter kernel log.
 
 - **60 fixes from a review of the kernel code.** Most of them come from
   upstream Linux and correct rare crashes, hangs and data loss. Some close
@@ -117,6 +117,29 @@ and a much quieter kernel log.
   320 Mbit/s with Reno, another standard method. CUBIC was not part of that
   test, but it is the default of Linux and Android. It was not built in
   before. BBR and BBR2 are still there, see [TCP congestion control](#tcp-congestion-control).
+- **Faster charging with some USB-C chargers and power banks.** The kernel
+  limits weak USB-PD sources to 1.5 A. A source with PPS lists several
+  profiles, and one profile below 18 W was enough to count as weak, even
+  if another one was stronger. Many sources list such a small profile
+  first. Now the strongest profile decides. With a power bank that offers
+  11 V and 2 A, a Mi 9 took 1.97 A instead of 1.49 A, about 18 W instead of
+  13 W. Quick Charge and USB-PD without PPS work as before.
+- **Connection settings of apps are no longer ignored.** Apps can set how
+  often a TCP connection sends a sign of life (keep-alive) and when it
+  gives up. An old change in this kernel replaced almost every such setting
+  with another one (`TCP_NODELAY`) and still told the app that it worked.
+  The change is gone, so the values of the apps count again. If push
+  messages or the battery life in standby change for you, please
+  [report it](#reporting-a-problem).
+- **Two memory errors when an app moves its memory are fixed.** Apps can
+  move a memory area with `mremap()`. With one option of that call, the
+  kernel kept using a piece of its own memory that was already freed. And
+  a page fault at the same moment could write to a page table that was
+  just being moved. The fixes come from upstream Linux and Google's Android
+  kernel. No tester has reported either error.
+- **No more kernel warning from the CPU timers.** It could appear when an
+  app deleted such a timer while it was running out. The fix comes from
+  upstream Linux.
 - **The CPU limits per app group (uclamp) hold in two more cases.** A task
   without a limit that shared a core with a background task could be held at
   the limit of the background task until it slept the next time. And the
@@ -1153,6 +1176,12 @@ adapted to the 4.14 code.
 - Since 1.2.1: the fingerprint light and a finger on the sensor no longer
   get stuck when the touch controller restarts
 - Since 1.2.1: CUBIC instead of BBR2 as the default for TCP connections
+- Since 1.2.1: USB-PD sources are no longer limited to 1.5 A because of
+  their weakest PPS profile
+- Since 1.2.1: the TCP settings of apps, such as keep-alive times, take
+  effect
+- Since 1.2.1: two memory fixes for `mremap()` and one for a kernel warning
+  of the CPU timers
 
 ## Known limitations
 
