@@ -26,7 +26,8 @@ was released as REVENIR.
 reVeniR 1.2.1 is a bug fix update to 1.2: 60 fixes from a review of the
 kernel code, among them several security fixes, tighter limits for what
 apps can reach through the GPU, more free memory from frozen background apps,
-and a much quieter kernel log.
+fixes for a stuck fingerprint light, for slow uploads over USB tethering and
+for slow charging with some USB-C chargers, and a much quieter kernel log.
 
 - **60 fixes from a review of the kernel code.** Most of them come from
   upstream Linux and correct rare crashes, hangs and data loss. Some close
@@ -58,6 +59,42 @@ and a much quieter kernel log.
   app while its memory is being moved, the kernel stops, so the app hardly
   has to wait. The changes come from upstream Linux, the stop is our own
   addition.
+- **The fingerprint light no longer gets stuck.** If the finger left the
+  sensor in the moment the touch controller was restarting, the kernel never
+  noticed. The light then stayed on until the screen turned off, or an
+  invisible finger stayed on the screen after the unlock. The kernel no
+  longer restarts the controller while a finger is on the screen, and it
+  checks shortly after a wake-up whether the finger is still there. This
+  happened only rarely.
+- **CUBIC is now the default for TCP connections.** The kernel used BBR2,
+  which can be very slow when the phone sends data. A tester measured
+  16 Mbit/s with BBR2 from the phone to a PC over USB tethering, and
+  320 Mbit/s with Reno, another standard method. CUBIC was not part of that
+  test, but it is the default of Linux and Android. It was not built in
+  before. BBR and BBR2 are still there, see [TCP congestion control](#tcp-congestion-control).
+- **Faster charging with some USB-C chargers and power banks.** The kernel
+  limits weak USB-PD sources to 1.5 A. A source with PPS lists several
+  profiles, and one profile below 18 W was enough to count as weak, even
+  if another one was stronger. Many sources list such a small profile
+  first. Now the strongest profile decides. With a power bank that offers
+  11 V and 2 A, a Mi 9 took 1.97 A instead of 1.49 A, about 18 W instead of
+  13 W. Quick Charge and USB-PD without PPS work as before.
+- **Connection settings of apps are no longer ignored.** Apps can set how
+  often a TCP connection sends a sign of life (keep-alive) and when it
+  gives up. An old change in this kernel replaced almost every such setting
+  with another one (`TCP_NODELAY`) and still told the app that it worked.
+  The change is gone, so the values of the apps count again. If push
+  messages or the battery life in standby change for you, please
+  [report it](#reporting-a-problem).
+- **Two memory errors when an app moves its memory are fixed.** Apps can
+  move a memory area with `mremap()`. With one option of that call, the
+  kernel kept using a piece of its own memory that was already freed. And
+  a page fault at the same moment could write to a page table that was
+  just being moved. The fixes come from upstream Linux and Google's Android
+  kernel. No tester has reported either error.
+- **No more kernel warning from the CPU timers.** It could appear when an
+  app deleted such a timer while it was running out. The fix comes from
+  upstream Linux.
 - **The CPU limits per app group (uclamp) hold in two more cases.** A task
   without a limit that shared a core with a background task could be held at
   the limit of the background task until it slept the next time. And the
@@ -121,6 +158,24 @@ Everything else stays as in 1.2. In our app launch tests, the lock fixes
 made no measurable difference to launch times, and a test build with most of
 the review fixes was not slower either. 1.2.1 comes in the same four builds
 and from the same branches (`revenir-1.2-*`) as 1.2.
+
+### TCP congestion control
+
+This setting decides how fast the phone sends data over TCP. It does not
+change how fast it receives data. To see which method is active and which
+ones are available:
+
+```sh
+su -c 'sysctl net.ipv4.tcp_congestion_control net.ipv4.tcp_available_congestion_control'
+```
+
+To use BBR2 until the next reboot:
+
+```sh
+su -c 'sysctl -w net.ipv4.tcp_congestion_control=bbr2'
+```
+
+It applies to new connections.
 
 ### Fixes from the code review
 
@@ -965,6 +1020,8 @@ brightness no longer leaves the picture darkened.
 - **GPU**: frequency/voltage table based on InfiniR, up to **765 MHz**
 - **Scheduler**: CPU limits per app group (uclamp) with defaults tuned for
   the Mi 9, since 1.2 (see [Scheduler (uclamp)](#scheduler-uclamp))
+- **Network**: CUBIC by default, BBR and BBR2 available
+  (see [TCP congestion control](#tcp-congestion-control))
 - **Display**: optional refresh rate from 66 to 90 Hz, not recommended
   because it can damage the panel
   (see [Display refresh rate](#display-refresh-rate-optional-not-recommended))
@@ -1067,6 +1124,15 @@ adapted to the 4.14 code.
 - Since 1.2.1: two scheduler fixes for woken tasks and the load balancer, and
   two for the CPU limits per app group (uclamp)
 - Since 1.2.1: buffer handling of the infrared sender
+- Since 1.2.1: the fingerprint light and a finger on the sensor no longer
+  get stuck when the touch controller restarts
+- Since 1.2.1: CUBIC instead of BBR2 as the default for TCP connections
+- Since 1.2.1: USB-PD sources are no longer limited to 1.5 A because of
+  their weakest PPS profile
+- Since 1.2.1: the TCP settings of apps, such as keep-alive times, take
+  effect
+- Since 1.2.1: two memory fixes for `mremap()` and one for a kernel warning
+  of the CPU timers
 
 ## Known limitations
 
