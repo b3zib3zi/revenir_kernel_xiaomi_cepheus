@@ -17,17 +17,19 @@ was released as REVENIR.
 **[Download the latest release](https://github.com/b3zib3zi/revenir_kernel_xiaomi_cepheus/releases)**
 
 > This is the **cleanup branch**: reVeniR 1.2.1 for Android 16 with SUSFS
-> 2.4.0, without the code that the Mi 9 never uses. It is still being
-> tested, see [Cleaned up source](#cleaned-up-source). The normal 1.2.1 is
-> in `revenir-1.2-a16-susfs-2.4.0`. As with any kernel, keep a backup of
-> your current boot image before you flash.
+> 2.4.0, without the code that the Mi 9 never uses. It runs without known
+> problems on our phones, see [Cleaned up source](#cleaned-up-source). The
+> normal 1.2.1 is in `revenir-1.2-a16-susfs-2.4.0`. As with any kernel,
+> keep a backup of your current boot image before you flash.
 
 ---
 
 ## Cleaned up source
 
 This branch has the same features and fixes as `revenir-1.2-a16-susfs-2.4.0`,
-but only the code that a Mi 9 can use.
+but only the code that a Mi 9 can use. The new F2FS fixes and LZO for zram
+(see [What's new in 1.2.1](#whats-new-in-121)) are only in this branch so
+far.
 
 | | Normal 1.2.1 | This branch |
 |---|---|---|
@@ -71,8 +73,9 @@ If something works with the normal 1.2.1 but not with this version, please
 reVeniR 1.2.1 is a bug fix update to 1.2: 60 fixes from a review of the
 kernel code, among them several security fixes, tighter limits for what
 apps can reach through the GPU, more free memory from frozen background apps,
-fixes for a stuck fingerprint light, for slow uploads over USB tethering and
-for slow charging with some USB-C chargers, and a much quieter kernel log.
+fixes for saved files that got lost after a crash, for a stuck fingerprint
+light, for slow uploads over USB tethering and for slow charging with some
+USB-C chargers, and a much quieter kernel log.
 
 - **60 fixes from a review of the kernel code.** Most of them come from
   upstream Linux and correct rare crashes, hangs and data loss. Some close
@@ -80,6 +83,28 @@ for slow charging with some USB-C chargers, and a much quieter kernel log.
   CVE-2025-38352 in the CPU timers, CVE-2024-53197 in the USB audio driver
   and CVE-2024-50302 in the USB input driver. See
   [Fixes from the code review](#fixes-from-the-code-review).
+- **Saved files no longer get lost after a crash (F2FS).** When the phone
+  crashed or the battery ran empty, files that apps had already saved could
+  be missing after the next start. If a file was saved in the same moment
+  as F2FS wrote a checkpoint, the kernel marked it wrongly. On the next
+  start, F2FS then gave up the recovery and went back to the checkpoint, so
+  everything saved after it was gone. In a virtual machine with 150
+  simulated power losses, the old code lost files in 30 of them, the new
+  code lost one single file. The test writes a checkpoint every few
+  milliseconds, so this is much rarer on a phone. ext4 is not affected.
+- **Databases of apps are written more safely (F2FS).** Android can save
+  databases with atomic writes: after a crash, either the old or the new
+  content is there, never a mix. The fixes close a possible kernel crash
+  with small database pages and wrong file sizes after a crash. F2FS could
+  also bring back old data if it moved blocks (garbage collection) during
+  such a write. In our tests this only happened without encryption, but
+  crDroid encrypts the storage by default, even without a PIN. Together
+  these are 22 F2FS fixes on top of those from the code review: 21 from
+  upstream Linux and one of our own.
+- **LZO and LZO-RLE are available for zram.** LZ4 stays the default, so
+  nothing changes unless a root script or module switches it. In our tests
+  with the InfiniR kernel, LZO-RLE needed about 8% less RAM for the same
+  data, with the same launch times.
 - **Apps can no longer reach the power controller of the GPU.** The commands
   that an app sends to the GPU may only touch certain GPU registers. The
   list of protected registers was old and left large areas open, among them
@@ -824,8 +849,8 @@ Two messages still appear on crDroid, see
 | **Android 14 / 15** (e.g. crDroid 10, 11) | `revenir-1.2-a15` | `revenir-1.2-a15-susfs-2.4.0` |
 | **Android 16** (e.g. crDroid 12) | `revenir-1.2-a16` | `revenir-1.2-a16-susfs-2.4.0` |
 
-This branch, `revenir-1.2-a16-susfs-2.4.0-cleanup`, is a test version of the
-build for Android 16 with SUSFS 2.4.0.
+This branch, `revenir-1.2-a16-susfs-2.4.0-cleanup`, is the build for
+Android 16 with SUSFS 2.4.0 with a [cleaned up source](#cleaned-up-source).
 
 Each name is the source branch of that build. The sources of 1.1 stay in
 the `revenir-1.1-*` branches, those of 1.0 in the branches without a
@@ -1069,6 +1094,7 @@ brightness no longer leaves the picture darkened.
 - **GPU**: frequency/voltage table based on InfiniR, up to **765 MHz**
 - **Scheduler**: CPU limits per app group (uclamp) with defaults tuned for
   the Mi 9, since 1.2 (see [Scheduler (uclamp)](#scheduler-uclamp))
+- **zram**: 6 GB with LZ4, LZO and LZO-RLE available
 - **Network**: CUBIC by default, BBR and BBR2 available
   (see [TCP congestion control](#tcp-congestion-control))
 - **Display**: optional refresh rate from 66 to 90 Hz, not recommended
@@ -1166,6 +1192,8 @@ adapted to the 4.14 code.
 - Since 1.2.1: 60 fixes from a review of the kernel code, including
   CVE-2023-21255, CVE-2024-50302, CVE-2024-53197 and CVE-2025-38352
   (see [Fixes from the code review](#fixes-from-the-code-review))
+- Since 1.2.1: 22 more fixes for F2FS, for saved files that got lost after
+  a crash and for safer writes of app databases
 - Since 1.2.1: command streams from apps can no longer reach the GPU's power
   controller (GMU) and other protected GPU registers
 - Since 1.2.1: Android can move the memory of frozen background apps to
