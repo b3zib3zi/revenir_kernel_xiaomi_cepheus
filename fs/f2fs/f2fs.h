@@ -4246,7 +4246,12 @@ static inline bool f2fs_used_in_atomic_write(struct inode *inode)
 
 static inline bool f2fs_meta_inode_gc_required(struct inode *inode)
 {
-	return f2fs_post_read_required(inode) || f2fs_used_in_atomic_write(inode);
+	/*
+	 * cow_inode stays set after the first atomic write. Blocks that were
+	 * moved through the meta inode can still be under writeback when the
+	 * atomic write is committed or aborted, so keep waiting for them.
+	 */
+	return f2fs_post_read_required(inode) || F2FS_I(inode)->cow_inode;
 }
 
 /*
