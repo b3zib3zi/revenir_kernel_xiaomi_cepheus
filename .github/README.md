@@ -866,7 +866,7 @@ is built from the same branches as 1.2.
 
 - **crDroid (the target ROM):** reVeniR is developed and tested on crDroid 10
   and 11 with the A15 builds and on crDroid 12 with the A16 builds. The
-  crDroid 12.14 builds from 14 December 2026 on (the date in the ROM zip
+  crDroid 12.15 builds from 24 December 2026 on (the date in the ROM zip
   name) contain the ROM-side fixes from
   [Add-ons and modules](#add-ons-and-modules-optional) themselves.
 - **Other AOSP ROMs** for the Mi 9 on Android 14 to 16 may work, most likely
@@ -928,7 +928,7 @@ modules fix them on the ROM side. They are separate downloads on the
 [releases page](https://github.com/b3zib3zi/revenir_kernel_xiaomi_cepheus/releases)
 and work with any kernel, not only with reVeniR.
 
-- **crDroid 12:** the crDroid 12.14 builds from 14 December 2026 on (the
+- **crDroid 12:** the crDroid 12.15 builds from 24 December 2026 on (the
   date in the ROM zip name) contain all of these fixes. With such a build
   you only need the 3900 mAh add-on if your phone has a bigger replacement
   battery.
@@ -946,7 +946,7 @@ are made for the dtbo of **crDroid 11 and 12**, not for crDroid 10.
 
 | Add-on | crDroid | What it does |
 |---|---|---|
-| **3900 mAh battery** (add-on 1.2.1) | 11, 12 | Tells the battery fuel gauge that the phone has a bigger replacement battery instead of the stock 3300 mAh (`qcom,nom-batt-capacity-mah`). Batteries sold as 4000 mAh really hold about 3900 mAh at most, so it sets 3900. Nothing else in the dtbo changes, so the thermal fix of the crDroid 12.14 builds from 14 December 2026 stays in place. It recognises the crDroid 11 dtbo, the dtbo of older crDroid 12 builds and the new one with the thermal fix, and writes the matching 3900 mAh version. It replaces the 4000 mAh add-on 1.2 and can be flashed right over it. |
+| **3900 mAh battery** (add-on 1.2.1) | 11, 12 | Tells the battery fuel gauge that the phone has a bigger replacement battery instead of the stock 3300 mAh (`qcom,nom-batt-capacity-mah`). Batteries sold as 4000 mAh really hold about 3900 mAh at most, so it sets 3900. Nothing else in the dtbo changes, so the thermal fix of the crDroid 12.15 builds from 24 December 2026 stays in place. It recognises the crDroid 11 dtbo, the dtbo of older crDroid 12 builds and the new one with the thermal fix, and writes the matching 3900 mAh version. It replaces the 4000 mAh add-on 1.2 and can be flashed right over it. |
 | **Thermal fix** (add-on 1.1, 3300 or 4000 mAh) | 11 | Removes the two adc-tm errors at every boot (see [Known limitations](#known-limitations)): it adds the missing `wp_therm` channel, which then reports its temperature, and switches off the pm8150l temperature monitor, whose three inputs have no sensor on the Mi 9. One zip keeps the stock 3300 mAh battery setting, the other also sets 4000 mAh. |
 | **Restore stock** (add-on 1.1) | 11 | Writes the original crDroid 11 dtbo back (3300 mAh). |
 
@@ -1225,13 +1225,13 @@ adapted to the 4.14 code.
   for crDroid 11 fixes both messages instead (see
   [Add-ons and modules](#add-ons-and-modules-optional)). The pm8150l
   monitor stays off there: its three inputs have no sensor on the Mi 9
-  (set up as in Xiaomi's own kernel, they read -40 °C). The crDroid 12.14
-  builds from 14 December 2026 on fix the dtbo themselves.
+  (set up as in Xiaomi's own kernel, they read -40 °C). The crDroid 12.15
+  builds from 24 December 2026 on fix the dtbo themselves.
 - **Some crDroid 11 issues are on the ROM side.** The light sensor cannot
   read the screen brightness, and before reVeniR 1.2.1 eight kernel
   wakelocks are missing from the battery statistics. Optional KernelSU modules fix them (see
   [Add-ons and modules](#add-ons-and-modules-optional)). crDroid 12 fixes
-  these in its builds from 14 December 2026 on.
+  these in its builds from 24 December 2026 on.
 - **SUSFS 2.4.0 is the newer port.** Not included: the experimental SELinux
   hiding of SUSFS (KernelSU-Next's own selinux_hide is used instead) and the
   kallsyms filter (kallsyms is off anyway). open_redirect does not work on
