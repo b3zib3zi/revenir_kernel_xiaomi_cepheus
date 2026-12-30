@@ -26,8 +26,9 @@ was released as REVENIR.
 reVeniR 1.2.1 is a bug fix update to 1.2: 60 fixes from a review of the
 kernel code, among them several security fixes, tighter limits for what
 apps can reach through the GPU, more free memory from frozen background apps,
-fixes for a stuck fingerprint light, for slow uploads over USB tethering and
-for slow charging with some USB-C chargers, and a much quieter kernel log.
+fixes for saved files that got lost after a crash, for a stuck fingerprint
+light, for slow uploads over USB tethering and for slow charging with some
+USB-C chargers, and a much quieter kernel log.
 
 - **60 fixes from a review of the kernel code.** Most of them come from
   upstream Linux and correct rare crashes, hangs and data loss. Some close
@@ -35,6 +36,31 @@ for slow charging with some USB-C chargers, and a much quieter kernel log.
   CVE-2025-38352 in the CPU timers, CVE-2024-53197 in the USB audio driver
   and CVE-2024-50302 in the USB input driver. See
   [Fixes from the code review](#fixes-from-the-code-review).
+- **Saved files no longer get lost after a crash (F2FS).** When the phone
+  crashed or the battery ran empty, files that apps had already saved could
+  be missing after the next start. If a file was saved in the same moment
+  as F2FS wrote a checkpoint, the kernel marked it wrongly. On the next
+  start, F2FS then gave up the recovery and went back to the checkpoint, so
+  everything saved after it was gone. In a virtual machine with 150
+  simulated power losses, the old code lost files in 30 of them, the new
+  code lost one single file. The test writes a checkpoint every few
+  milliseconds, so this is much rarer on a phone. ext4 is not affected.
+- **Databases of apps are written more safely (F2FS).** Android can save
+  databases with atomic writes: after a crash, either the old or the new
+  content is there, never a mix. The fixes close a possible kernel crash
+  with small database pages and wrong file sizes after a crash. F2FS could
+  also bring back old data if it moved blocks (garbage collection) during
+  such a write. In our tests this only happened without encryption, but
+  crDroid encrypts the storage by default, even without a PIN. Together
+  these are 22 F2FS fixes on top of those from the code review: 21 from
+  upstream Linux and one of our own.
+- **Cleaned up source.** Everything that the Mi 9 never uses is gone, which
+  makes the source about 70% smaller. See
+  [Cleaned up source](#cleaned-up-source).
+- **LZO and LZO-RLE are available for zram.** LZ4 stays the default, so
+  nothing changes unless a root script or module switches it. In our tests
+  with the InfiniR kernel, LZO-RLE needed about 8% less RAM for the same
+  data, with the same launch times.
 - **Apps can no longer reach the power controller of the GPU.** The commands
   that an app sends to the GPU may only touch certain GPU registers. The
   list of protected registers was old and left large areas open, among them
@@ -228,6 +254,49 @@ rare, and no tester has reported one of them.
 - **Simple LMK (1):** the 2 seconds that protect the apps you see could
   already be over at the start of a new shortage, because an old shortage
   was still being counted.
+
+### Cleaned up source
+
+The source now only contains the code that a Mi 9 can use. No feature was
+removed.
+
+| | Before | Now |
+|---|---|---|
+| Files | about 72,000 | about 21,600 |
+| Size of the source | 1070 MB | 297 MB |
+| Kernel image (`Image.gz-dtb`) | 17.8 MB | 16.2 MB |
+
+**Code that was never built for the Mi 9.** This is the largest part: other
+phones and processors, PC hardware such as PCI, SATA and graphics cards,
+virtual machines, and chips that are not in this phone. Removing it does not
+change the finished kernel. Drivers for things you can plug in over USB or
+pair over Bluetooth stay.
+
+**Drivers that were built in, but have no hardware on the Mi 9:**
+
+- Audio: the TAS2557 speaker amplifier and the processing engine of the
+  WCD9335. The Mi 9 uses the CS35L41 and the WCD934x.
+- Touch and input: the touch firmware of two other phones, the driver
+  for panels without their own touch controller, and PS/2 keyboards.
+- Vibration and infrared: two vibrator drivers and one infrared driver of
+  other phones. The Mi 9 uses other drivers for both.
+- Power and temperature: the USB port protection of the Pixel phones, the
+  bias supply for LCD panels and the temperature sensors of the modem that
+  the Mi 9 does not list.
+- Processor: the device trees of the first SM8150 revision and of the
+  SM8150P, the storage PHYs of other processors, two bus monitors of older
+  processors and a few small drivers without a device.
+
+**It is meant for all versions of the Mi 9.** The display variants, both
+suppliers of the 3300 mAh battery and the storage chips are untouched. We
+compared the kernel logs of three phones, two global ones (64 and 128 GB)
+and a Chinese one with 8/256 GB. They use the same processor revision, touch
+firmware, speaker amplifier and audio codec, and none of them uses a removed
+driver. We have no log of the 12 GB Transparent Edition yet.
+
+We ran the cleaned up kernel on our own phones with the Android 16 build
+with SUSFS 2.4.0 and the Android 15 build without SUSFS. If something worked
+with 1.2 but not with 1.2.1, please [report it](#reporting-a-problem).
 
 ## What's new in 1.2
 
@@ -554,7 +623,8 @@ display options.
   listed a TI TAS2557 amplifier, which only the Mi Mix 3 5G has. The Mi 9
   uses the Cirrus CS35L41, and its sound card never used the TAS2557. The
   kernel's own device tree now marks that amplifier as not present, so this
-  works with the ROM's dtbo. Reported by a reVeniR tester.
+  works with the ROM's dtbo. The cleaned up source no longer has the
+  driver at all. Reported by a reVeniR tester.
 - **Unused audio interfaces:** every boot logged
   `invalid device ID 24578`, `invalid DT intf name senary` and two
   `probe of soc:qcom,msm-dai-tdm-sen-rx failed with error -22` lines (rx and
@@ -1020,6 +1090,7 @@ brightness no longer leaves the picture darkened.
 - **GPU**: frequency/voltage table based on InfiniR, up to **765 MHz**
 - **Scheduler**: CPU limits per app group (uclamp) with defaults tuned for
   the Mi 9, since 1.2 (see [Scheduler (uclamp)](#scheduler-uclamp))
+- **zram**: 6 GB with LZ4, LZO and LZO-RLE available
 - **Network**: CUBIC by default, BBR and BBR2 available
   (see [TCP congestion control](#tcp-congestion-control))
 - **Display**: optional refresh rate from 66 to 90 Hz, not recommended
@@ -1117,6 +1188,8 @@ adapted to the 4.14 code.
 - Since 1.2.1: 60 fixes from a review of the kernel code, including
   CVE-2023-21255, CVE-2024-50302, CVE-2024-53197 and CVE-2025-38352
   (see [Fixes from the code review](#fixes-from-the-code-review))
+- Since 1.2.1: 22 more fixes for F2FS, for saved files that got lost after
+  a crash and for safer writes of app databases
 - Since 1.2.1: command streams from apps can no longer reach the GPU's power
   controller (GMU) and other protected GPU registers
 - Since 1.2.1: Android can move the memory of frozen background apps to
