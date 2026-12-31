@@ -16,15 +16,15 @@ set -e
 # Version of this kernel and of the parts it carries
 REVENIR_VER="${REVENIR_VER:-1.2.1}"
 ANDROID_VER="A15"
-# Names the KernelSU-Next manager release users have to install (UAPI 5).
+# Names the KernelSU-Next manager release users have to install (UAPI 7).
 # The kernel itself reports the tag of its checkout, v3.4.0-legacy.
-KSUN_VER="3.4.2"
+KSUN_VER="3.5.0"
 
-# KernelSU-Next: official legacy commit plus two patches: the file_wrapper
-# reference fix from upstream and fewer routine log messages (partly from
-# upstream, see the patch). Version (33314) and tag (v3.4.0-legacy) come from
-# the git history of the checkout and are unchanged by the patches.
-KSU_COMMIT="465490a26667ba4cf00b3be975a7e28e53978829"
+# KernelSU-Next: official legacy commit plus two patches: a build fix for 4.14
+# and fewer routine log messages (partly from upstream, see the patch). Version
+# and tag (v3.4.0-legacy) come from the git history of the checkout and are
+# unchanged by the patches.
+KSU_COMMIT="aff55cb161b41be6668079b32db9b8609c7640fa"
 
 DEFCONFIG="cepheus_defconfig"
 KERNEL_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -75,7 +75,7 @@ fi
 # Patches applied on top of the pinned commit, in order. Each is applied only
 # if it is not applied yet; a checkout that neither matches nor accepts a patch
 # is treated as modified, and the build stops instead of changing it.
-KSU_PATCHES=(KernelSU-Next-file-wrapper-leak.patch KernelSU-Next-quiet-logs.patch)
+KSU_PATCHES=(KernelSU-Next-uid-policy-4.14.patch KernelSU-Next-quiet-logs.patch)
 for P in "${KSU_PATCHES[@]}"; do
 	if git -C KernelSU-Next apply -R --check -p1 "$KERNEL_DIR/$P" 2>/dev/null; then
 		: # already applied
