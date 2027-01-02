@@ -14,7 +14,7 @@
 set -e
 
 # Version of this kernel and of the parts it carries
-REVENIR_VER="${REVENIR_VER:-1.2.1}"
+REVENIR_VER="${REVENIR_VER:-1.2.2}"
 ANDROID_VER="A16"
 # Names the KernelSU-Next manager release users have to install (UAPI 7).
 KSUN_VER="3.5.0"
