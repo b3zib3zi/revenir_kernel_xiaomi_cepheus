@@ -1,0 +1,30 @@
+KernelSU-Next: build uid_policy.c on kernels before 4.16
+
+The UID policy events of UAPI 7 use __poll_t and the EPOLLIN and
+EPOLLRDNORM masks. The type and the masks for kernel code came with Linux
+4.16, so the legacy tree does not build on 4.14. Use unsigned int, POLLIN
+and POLLRDNORM there, the values are the same.
+
+diff --git a/kernel/policy/uid_policy.c b/kernel/policy/uid_policy.c
+index bbbc9605..a8bca47f 100644
+--- a/kernel/policy/uid_policy.c
++++ b/kernel/policy/uid_policy.c
+@@ -8,6 +8,18 @@
+ #include <linux/poll.h>
+ #include <linux/slab.h>
+ #include <linux/uaccess.h>
++#include <linux/version.h>
++
++#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 16, 0)
++/* No __poll_t and EPOLL* masks for kernel code yet, the values are the same */
++#define __poll_t unsigned int
++#ifndef EPOLLIN
++#define EPOLLIN POLLIN
++#endif
++#ifndef EPOLLRDNORM
++#define EPOLLRDNORM POLLRDNORM
++#endif
++#endif
+ 
+ #include "policy/allowlist.h"
+ #include "policy/uid_policy.h"

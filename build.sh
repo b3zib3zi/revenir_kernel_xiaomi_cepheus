@@ -16,19 +16,19 @@ set -e
 # Version of this kernel and of the parts it carries
 REVENIR_VER="${REVENIR_VER:-1.2.1}"
 ANDROID_VER="A16"
-KSUN_VER="3.4.2"
+# Names the KernelSU-Next manager release users have to install (UAPI 7).
+KSUN_VER="3.5.0"
 SUSFS_VER="2.4.0"
 
 # KernelSU-Next derives its version from the commit count of its checkout
-# (465490a2 => 33314). The patch below carries it to 33322, so pin both
-# the number and the tag the manager shows.
-KSU_VERSION_OVERRIDE="${KSU_VERSION_OVERRIDE:-33322}"
+# (aff55cb1 => 33337). The tag the manager shows is set here, so that it
+# names the SUSFS build.
 KSU_VERSION_TAG_OVERRIDE="${KSU_VERSION_TAG_OVERRIDE:-v${KSUN_VER}-legacy-susfs}"
-KSU_COMMIT="465490a26667ba4cf00b3be975a7e28e53978829"
-KSU_PATCH="KernelSU-Next-susfs-2.4.0-uapi5.patch"
-# Applied after the glue: the log cleanup (allowlist part of KernelSU-Next
-# dev b462d4c1, app names kept out of the log). The glue itself carries the
-# setresuid part.
+KSU_COMMIT="aff55cb161b41be6668079b32db9b8609c7640fa"
+KSU_PATCH="KernelSU-Next-susfs-2.4.0-uapi7.patch"
+# Applied after the glue: a build fix for 4.14 and the log cleanup (allowlist
+# part of KernelSU-Next dev b462d4c1, app names kept out of the log). The glue
+# itself carries the setresuid part.
 
 DEFCONFIG="cepheus_defconfig"
 KERNEL_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -60,7 +60,6 @@ MAKE_ARGS=(
 	KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-build-user}"
 	KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-build-host}"
 	REVENIR_BUILD="$REVENIR_BUILD"
-	KSU_VERSION_OVERRIDE="$KSU_VERSION_OVERRIDE"
 	KSU_VERSION_TAG_OVERRIDE="$KSU_VERSION_TAG_OVERRIDE"
 )
 
@@ -82,7 +81,7 @@ fi
 # if it is not applied yet; a checkout that neither matches nor accepts a patch
 # (for example one with a different SUSFS glue) is treated as modified, and the
 # build stops instead of changing it.
-KSU_PATCHES=("$KSU_PATCH" KernelSU-Next-quiet-logs.patch)
+KSU_PATCHES=("$KSU_PATCH" KernelSU-Next-uid-policy-4.14.patch KernelSU-Next-quiet-logs.patch)
 for P in "${KSU_PATCHES[@]}"; do
 	if git -C KernelSU-Next apply -R --check -p1 "$KERNEL_DIR/$P" 2>/dev/null; then
 		: # already applied
