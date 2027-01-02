@@ -16,10 +16,36 @@ was released as REVENIR.
 
 **[Download the latest release](https://github.com/b3zib3zi/revenir_kernel_xiaomi_cepheus/releases)**
 
-> This branch holds **reVeniR 1.2.1**, the current release. As with any
+> This branch holds **reVeniR 1.2.2**, the current release. As with any
 > kernel, keep a backup of your current boot image before you flash.
 
 ---
+
+## What's new in 1.2.2
+
+reVeniR 1.2.2 updates KernelSU-Next. Everything else stays as in 1.2.1.
+
+- **KernelSU-Next with UAPI 7.** The UAPI is the interface between the
+  kernel, the manager and the modules. Newer modules ask for version 7, for
+  example Zygisk Next 1.5.4. With 1.2.1 (UAPI 5) they stop with
+  `KernelSU UAPI 7 or newer is required`.
+- **Manager v3.5.0 is needed.** The manager only works with a kernel of the
+  same UAPI version:
+
+  | reVeniR | Manager |
+  |---|---|
+  | 1.2.2 | v3.5.0 |
+  | 1.2.1 and older | v3.4.2 |
+
+- **Newest state of the KernelSU-Next legacy branch** (version 33337). It
+  also brings fixes of its own, among them for SELinux rules, for replacing
+  the manager and for error handling.
+- **Not included: preinit.** This new part of KernelSU-Next lets modules run
+  something before Android's SELinux policy is loaded. Modules that need it
+  do not work with this kernel.
+
+1.2.2 comes in the same four builds and from the same branches
+(`revenir-1.2-*`). See [Installation](#installation) for the update.
 
 ## What's new in 1.2.1
 
@@ -851,7 +877,7 @@ Two messages still appear on crDroid, see
 Each name is the source branch of that build. The sources of 1.1 stay in
 the `revenir-1.1-*` branches, those of 1.0 in the branches without a
 version number (`revenir-a16`, `revenir-a15-susfs-2.4.0` and so on). 1.2.1
-is built from the same branches as 1.2.
+and 1.2.2 are built from the same branches as 1.2.
 
 - **Android version matters.** The A16 builds carry the extra syscalls and BPF
   support that Android 16 needs. Use the A15 builds on Android 14 and 15.
@@ -908,17 +934,22 @@ boot.
 
 ## Installation
 
-1. Install **KernelSU-Next manager v3.4.2**. This is the manager for all
-   reVeniR builds.
-2. Flash the zip in your recovery (OrangeFox, TWRP) or sideload it.
-3. Reboot.
-4. SUSFS builds only: install a susfs4ksu module that matches the SUSFS version
+1. Flash the zip in your recovery (OrangeFox, TWRP) or sideload it.
+2. Reboot.
+3. Install **KernelSU-Next manager v3.5.0** and open it once. This is the
+   manager for all four builds of 1.2.2. If you used a spoofed manager
+   before, uninstall it first: the package name is different in every
+   version.
+4. Coming from an older version: reboot once more, so that all modules are
+   loaded.
+5. SUSFS builds only: install a susfs4ksu module that matches the SUSFS version
    of your build (for 2.4.0 the module must support v2.4.0).
 
 The zips contain **no dtbo**, your current dtbo stays untouched.
 
-Older managers will not work correctly: the SUSFS builds report KernelSU UAPI 5,
-which manager v3.4.0 does not support.
+Older managers do not work with 1.2.2: the kernel reports KernelSU UAPI 7, and
+v3.4.2 only knows UAPI 5. To go back to 1.2.1, flash it, uninstall the manager
+v3.5.0 and install v3.4.2 again.
 
 ## Add-ons and modules (optional)
 
@@ -963,7 +994,7 @@ are made for the dtbo of **crDroid 11 and 12**, not for crDroid 10.
 
 Android learns the real capacity of the battery over time and shows it as
 the maximum capacity. After a swap it still holds the value of the old
-battery. With the battery add-on and reVeniR 1.2.1 you can set it once:
+battery. With the battery add-on and reVeniR 1.2.1 or newer you can set it once:
 
 ```sh
 su -c 'echo 3900000 > /sys/class/power_supply/bms/charge_full; cat /sys/class/power_supply/bms/charge_full'
@@ -1020,7 +1051,7 @@ the dtbo, and going back to 60 Hz only takes another flash.
 for example:
 
 ```
-reVeniR-1.2.1-cepheus-A16-KSUN-3.4.2-20261222-69hz.zip
+reVeniR-1.2.2-cepheus-A16-KSUN-3.5.0-20270102-69hz.zip
 ```
 
 Allowed: `66hz`, `69hz`, `72hz`, `75hz`, `81hz`, `84hz`, `90hz` (or `69fps`
@@ -1106,12 +1137,11 @@ brightness no longer leaves the picture darkened.
 
 | Build | Kernel reports |
 |---|---|
-| root only | 33314 / `v3.4.0-legacy` |
-| SUSFS 2.4.0 | 33322 / `v3.4.2-legacy-susfs`, UAPI 5 |
+| root only | 33337 / `v3.4.0-legacy`, UAPI 7 |
+| SUSFS 2.4.0 | 33337 / `v3.5.0-legacy-susfs`, UAPI 7 |
 
 The tag `v3.4.0-legacy` comes from the legacy branch of KernelSU-Next.
-The later fixes on that branch that matter for this kernel are included, and
-manager v3.4.2 is the right one for all builds.
+Manager v3.5.0 is the right one for all builds.
 
 ### SUSFS 2.4.0
 A port of simonpunk's susfs4ksu v2.4.0 to this 4.14 tree, with every hook
@@ -1206,6 +1236,7 @@ adapted to the 4.14 code.
   effect
 - Since 1.2.1: two memory fixes for `mremap()` and one for a kernel warning
   of the CPU timers
+- Since 1.2.2: KernelSU-Next with UAPI 7, for newer modules and manager v3.5.0
 
 ## Known limitations
 
@@ -1293,10 +1324,10 @@ cd revenir_kernel_xiaomi_cepheus
 ```
 
 - The script fetches the matching KernelSU-Next commit and applies the
-  patches of the branch: `KernelSU-Next-susfs-<version>-uapi5.patch` on the
-  SUSFS branches, `KernelSU-Next-file-wrapper-leak.patch` on the root-only
-  branches, and `KernelSU-Next-quiet-logs.patch` on all
-  branches. It applies each patch only once. If a
+  patches of the branch: `KernelSU-Next-susfs-<version>-uapi7.patch` on the
+  SUSFS branches, and `KernelSU-Next-uid-policy-4.14.patch` and
+  `KernelSU-Next-quiet-logs.patch` on all branches.
+  It applies each patch only once. If a
   `KernelSU-Next/` folder already exists at another commit, with a different
   patch, or with any other local change, the script stops and asks you to
   remove it. It never resets or deletes the folder itself.
